@@ -7,15 +7,21 @@ import {
   NEED_OPTIONS,
   MICRO_BODY_ACTIONS,
   PRINCIPLES_LIBRARY,
+  BRAKE_DECISION_PRESETS,
+  BRAKE_MIDWAY_ACTIONS,
 } from './data/principles.js';
+import { downloadPrescriptionPng } from './cardExport.js';
 
 const STORAGE_KEY = 'jangmyeon_mind_journal_v1';
+const DRAFT_KEY = 'jangmyeon_workshop_draft_v1';
+const BRAKE_KEY = 'jangmyeon_parked_decisions_v1';
 
 const state = {
   view: 'home', // home | quiz | quizResult | workshop | grounding | library | journal
   quizIndex: 0,
   quizAnswers: [],
   quizResult: null, // { primary, secondary }
+  quizCutIndex: 1,
   workshop: createEmptyWorkshop('impostor'),
   breathing: {
     running: false,
@@ -26,8 +32,14 @@ const state = {
   },
   rouletteIndex: 0,
   analysisCheck: null, // 'curious' | 'anxious' | null
+  brakeForm: {
+    decision: '',
+    hours: 24,
+    midwayIndex: 0,
+  },
+  parkedDecisions: loadJson(BRAKE_KEY, []),
   libraryQuery: '',
-  journal: loadJournal(),
+  journal: loadJson(STORAGE_KEY, []),
 };
 
 function createEmptyWorkshop(typeId) {
@@ -35,6 +47,7 @@ function createEmptyWorkshop(typeId) {
   return {
     typeId: type.id,
     step: 1, // 1..5
+    cutIndex: 1,
     scene: '',
     innerVoice: '',
     bodySignals: [],
@@ -50,6 +63,7 @@ function createEmptyWorkshop(typeId) {
     supportLine: '',
     calmingSentence: type.calmingSentences[0],
     tempAfter: 5,
+    learned: '',
     savedId: null,
   };
 }
@@ -58,22 +72,57 @@ function getType(id) {
   return ANXIETY_TYPES.find((t) => t.id === id) || ANXIETY_TYPES[0];
 }
 
-function loadJournal() {
+function loadJson(key, fallback) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
   } catch {
-    return [];
+    return fallback;
+  }
+}
+
+function saveJson(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // ignore storage quota errors
   }
 }
 
 function saveJournal() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.journal));
-  } catch {
-    // ignore storage quota errors
-  }
+  saveJson(STORAGE_KEY, state.journal);
   updateJournalBadge();
+}
+
+function saveDraft() {
+  const w = state.workshop;
+  const hasContent =
+    Boolean(w.scene?.trim()) ||
+    Boolean(w.innerVoice?.trim()) ||
+    Boolean(w.facts?.trim()) ||
+    Boolean(w.guesses?.trim()) ||
+    Boolean(w.experiment?.trim()) ||
+    w.bodySignals.length > 0 ||
+    w.erasedSenses.length > 0;
+  if (hasContent && !w.savedId) {
+    saveJson(DRAFT_KEY, { ...w, updatedAt: Date.now() });
+  }
+}
+
+function loadDraft() {
+  return loadJson(DRAFT_KEY, null);
+}
+
+function clearDraft() {
+  try {
+    localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+function saveParkedDecisions() {
+  saveJson(BRAKE_KEY, state.parkedDecisions);
 }
 
 function updateJournalBadge() {
@@ -96,7 +145,24 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(showToast._tid);
-  showToast._tid = setTimeout(() => el.classList.remove('show'), 2600);
+  showToast._tid = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+function formatRemainingTime(unlockAt) {
+  const diffMs = unlockAt - Date.now();
+  if (diffMs <= 0) return { ready: true, label: '쿨다운 완료 · 이제 차분히 다시 볼 수 있어요' };
+  const totalMin = Math.ceil(diffMs / 60000);
+  const hours = Math.floor(totalMin / 60);
+  const mins = totalMin % 60;
+  if (hours > 0) return { ready: false, label: `결론 유예 중 · ${hours}시간 ${mins}분 남음` };
+  return { ready: false, label: `결론 유예 중 · ${mins}분 남음` };
+}
+
+function getTempDiffMessage(before, after) {
+  const diff = before - after;
+  if (diff > 0) return `온도가 ${diff}도 내려갔어요. 작은 여유가 생겼네요.`;
+  if (diff === 0) return `온도가 그대로여도 괜찮아요. 불안을 안개에서 장면으로 꺼내놓은 것만으로 이미 다릅니다.`;
+  return `장면을 들여다보며 감각이 더 또렷해진 것일 수 있어요. 오늘은 여기까지 살펴본 것만으로 충분합니다.`;
 }
 
 function stopBreathing() {
@@ -126,9 +192,23 @@ function navigate(view) {
   render();
 }
 
-function startWorkshop(typeId) {
+function startWorkshop(typeId, cutIndex = 1) {
   stopBreathing();
   state.workshop = createEmptyWorkshop(typeId);
+  state.workshop.cutIndex = cutIndex;
+  navigate('workshop');
+}
+
+function openJournalEntryInWorkshop(entryId) {
+  const item = state.journal.find((it) => it.id === entryId);
+  if (!item) return;
+  stopBreathing();
+  state.workshop = {
+    ...createEmptyWorkshop(item.typeId),
+    ...item,
+    savedId: item.id,
+    step: 5,
+  };
   navigate('workshop');
 }
 
@@ -167,9 +247,68 @@ function render() {
   bindViewEvents();
 }
 
+/* ==================== SHARED COMPONENTS ==================== */
+
+function renderInteractiveLoop(type, cutIndex, scope = 'ws') {
+  const safeCut = Math.max(0, Math.min(cutIndex ?? 1, type.autoLoop.length - 2));
+  const chainHtml = type.autoLoop
+    .map((node, idx) => {
+      const isTarget = idx === safeCut;
+      const isAfter = idx > safeCut;
+      const nodeCls = `loop-node interactive ${isTarget ? 'cut-target' : ''} ${isAfter ? 'after-cut' : ''}`;
+      const arrow =
+        idx < type.autoLoop.length - 1
+          ? idx === safeCut
+            ? `<span class="loop-arrow cut-mark" title="여기서 루프 끊기">✂️</span>`
+            : `<span class="loop-arrow">→</span>`
+          : '';
+      return `<button type="button" class="${nodeCls}" data-cut-scope="${scope}" data-cut-idx="${idx}">${isTarget ? '✋ ' : ''}${node}</button>${arrow}`;
+    })
+    .join('');
+
+  return `
+    <div class="loop-box" id="loop-box-${scope}">
+      <span class="loop-label">${type.icon} 자동 재생 루프 — 내가 가장 자주 걸리는 고리를 눌러 ✂️ 끊어보세요</span>
+      <div class="loop-chain">${chainHtml}</div>
+      <div class="cut-point-banner">
+        ✂️ <strong>선택한 끊기 지점:</strong> 「${type.autoLoop[safeCut]}」 직후에 멈추기 · ${type.cutPoint}
+      </div>
+    </div>
+  `;
+}
+
 /* ==================== VIEWS ==================== */
 
 function renderHome() {
+  const draft = loadDraft();
+  const activeParked = state.parkedDecisions.filter((d) => d.unlockAt > Date.now());
+
+  const draftBannerHtml = draft
+    ? `
+      <div class="draft-banner">
+        <div class="draft-banner-text">
+          <strong>📝 이어쓰던 불안 장면이 보관되어 있어요</strong>
+          <span>${getType(draft.typeId).icon} ${getType(draft.typeId).name} · STEP ${draft.step} · ${escapeHtml((draft.scene || draft.innerVoice || '작성 중이던 기록').slice(0, 46))}</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" id="btn-resume-draft">이어서 다루기 →</button>
+          <button class="btn btn-ghost btn-sm" id="btn-discard-draft">비우기</button>
+        </div>
+      </div>`
+    : '';
+
+  const parkedBannerHtml =
+    activeParked.length > 0
+      ? `
+      <div class="draft-banner" style="border-color:rgba(194,113,79,0.32);background:linear-gradient(135deg,#fffaf5 0%,#faf7f2 100%);">
+        <div class="draft-banner-text">
+          <strong>🛑 1→100 브레이크 작동 중 (${activeParked.length}건)</strong>
+          <span>"${escapeHtml(activeParked[0].decision)}" · ${formatRemainingTime(activeParked[0].unlockAt).label}</span>
+        </div>
+        <button class="btn btn-secondary btn-sm" data-go-grounding>브레이크 확인하기 →</button>
+      </div>`
+      : '';
+
   const flowHtml = TRANSITION_FLOW.map(
     (f) => `
       <div class="flow-mini-item">
@@ -199,6 +338,9 @@ function renderHome() {
   ).join('');
 
   return `
+    ${draftBannerHtml}
+    ${parkedBannerHtml}
+
     <section class="hero">
       <div>
         <span class="eyebrow">🧭 불안에서 자기 삶으로 · 마음 작업실</span>
@@ -210,7 +352,7 @@ function renderHome() {
         </p>
         <div class="hero-actions">
           <button class="btn btn-primary" data-go-quiz>✨ 5문항으로 내 불안 유형 찾기</button>
-          <button class="btn btn-secondary" data-go-grounding>🌿 생각이 너무 많아요 (지금 진정)</button>
+          <button class="btn btn-secondary" data-go-grounding>🌿 호흡 · 1→100 브레이크</button>
         </div>
       </div>
 
@@ -286,16 +428,13 @@ function computeQuizResult() {
   const primary = getType(sorted[0][0]);
   const secondary = sorted[1] && sorted[1][1] > 0 ? getType(sorted[1][0]) : null;
   state.quizResult = { primary, secondary };
+  state.quizCutIndex = 1;
 }
 
 function renderQuizResult() {
   const res = state.quizResult;
   if (!res) return renderQuiz();
   const { primary, secondary } = res;
-
-  const loopHtml = primary.autoLoop
-    .map((node, i) => `<span class="loop-node">${node}</span>${i < primary.autoLoop.length - 1 ? '<span class="loop-arrow">→</span>' : ''}`)
-    .join('');
 
   return `
     <div class="narrow-wrap">
@@ -318,11 +457,7 @@ function renderQuizResult() {
           ${primary.corePrinciple}
         </div>
 
-        <div class="loop-box">
-          <span class="loop-label">🔴 지금 자동 재생되고 있을 수 있는 루프</span>
-          <div class="loop-chain">${loopHtml}</div>
-          <div class="cut-point-banner">✂️ <strong>끊기 포인트:</strong> ${primary.cutPoint}</div>
-        </div>
+        ${renderInteractiveLoop(primary, state.quizCutIndex, 'quiz')}
 
         <div class="duality-grid">
           <div class="duality-box">
@@ -352,7 +487,7 @@ function renderQuizResult() {
                 ? `<button class="btn btn-secondary btn-sm" data-start-type="${secondary.id}">${secondary.shortName} 다루기</button>`
                 : ''
             }
-            <button class="btn btn-primary" data-start-type="${primary.id}">이 유형으로 5단계 마음 다루기 →</button>
+            <button class="btn btn-primary" id="btn-start-from-quiz">이 유형으로 5단계 마음 다루기 →</button>
           </div>
         </div>
       </div>
@@ -394,7 +529,7 @@ function renderWorkshop() {
         <div style="display:flex;align-items:center;gap:10px;">
           <span style="font-size:22px;">${type.icon}</span>
           <div>
-            <div style="font-size:12px;color:var(--ink-muted);font-weight:600;">맞춤형 불안 → 안정 워크숍</div>
+            <div style="font-size:12px;color:var(--ink-muted);font-weight:600;">맞춤형 불안 → 안정 워크숍 · 자동 임시저장</div>
             <strong style="font-size:16px;">${type.name}</strong>
           </div>
         </div>
@@ -410,27 +545,20 @@ function renderWorkshop() {
 }
 
 function renderWsStep1(w, type) {
-  const loopHtml = type.autoLoop
-    .map((n, i) => `<span class="loop-node">${n}</span>${i < type.autoLoop.length - 1 ? '<span class="loop-arrow">→</span>' : ''}`)
-    .join('');
-
   return `
     <div class="card">
       <span class="eyebrow">STEP 1 · 불안 포착 (안개에서 장면으로)</span>
       <h2 class="serif" style="font-size:22px;margin-bottom:8px;">인생 전체 말고, 최근 불안했던 장면 딱 하나만 꺼내볼까요?</h2>
       <p style="color:var(--ink-secondary);font-size:14.5px;margin-top:0;">
-        길게 쓰지 않아도 됩니다. 단어 몇 개만 적어도 충분해요. 너무 벅찬 사건보다 일상의 작은 장면을 권합니다.
+        길게 쓰지 않아도 됩니다. 단어 몇 개만 적거나, 떠오르지 않는 칸은 비워두어도 괜찮습니다.
       </p>
 
-      <div class="loop-box">
-        <span class="loop-label">${type.icon} ${type.shortName}의 흔한 자동 재생 흐름</span>
-        <div class="loop-chain">${loopHtml}</div>
-      </div>
+      ${renderInteractiveLoop(type, w.cutIndex, 'ws')}
 
       <div class="field">
         <label for="ws-scene">1. 언제, 어디서, 어떤 일이 있었나요? (장면)</label>
         <p class="field-help">${type.scenePrompt}</p>
-        <textarea id="ws-scene" class="textarea" placeholder="예: 어제 오후에 보낸 메시지에 아직 답이 없어서 계속 휴대폰을 보고 있었다.">${escapeHtml(w.scene)}</textarea>
+        <textarea id="ws-scene" class="textarea" data-ws-autosave placeholder="예: 어제 오후에 보낸 메시지에 아직 답이 없어서 계속 휴대폰을 보고 있었다.">${escapeHtml(w.scene)}</textarea>
       </div>
 
       <div class="field">
@@ -440,7 +568,7 @@ function renderWsStep1(w, type) {
             .map((ex) => `<button type="button" class="chip-suggestion" data-fill-voice="${escapeHtml(ex)}">"${escapeHtml(ex)}"</button>`)
             .join('')}
         </div>
-        <input id="ws-voice" class="input" type="text" value="${escapeHtml(w.innerVoice)}" placeholder="머릿속에 반복된 문장을 적어주세요" />
+        <input id="ws-voice" class="input" data-ws-autosave type="text" value="${escapeHtml(w.innerVoice)}" placeholder="머릿속에 반복된 문장을 적어주세요" />
       </div>
 
       <div class="field">
@@ -485,13 +613,13 @@ function renderWsStep2(w, type) {
         <div class="field">
           <label for="ws-facts">✅ 확인된 사실 (카메라에 찍히는 일)</label>
           <p class="field-help">평가나 추측을 빼고 실제로 일어난 일만 적어보세요.</p>
-          <textarea id="ws-facts" class="textarea" placeholder="예: 오후 2시에 메시지를 보냈고, 아직 답장이 오지 않았다.">${escapeHtml(w.facts)}</textarea>
+          <textarea id="ws-facts" class="textarea" data-ws-autosave placeholder="예: 오후 2시에 메시지를 보냈고, 아직 답장이 오지 않았다.">${escapeHtml(w.facts)}</textarea>
         </div>
 
         <div class="field">
           <label for="ws-guesses">💭 아직 확인되지 않은 예상 (머릿속 이야기)</label>
           <p class="field-help">사실 뒤에 내가 자동으로 덧붙인 해석이나 최악의 시나리오는?</p>
-          <textarea id="ws-guesses" class="textarea" placeholder="예: 상대가 나를 싫어하거나 관계가 멀어질 것 같다.">${escapeHtml(w.guesses)}</textarea>
+          <textarea id="ws-guesses" class="textarea" data-ws-autosave placeholder="예: 상대가 나를 싫어하거나 관계가 멀어질 것 같다.">${escapeHtml(w.guesses)}</textarea>
         </div>
       </div>
 
@@ -504,13 +632,9 @@ function renderWsStep2(w, type) {
             네, 단순한 상상이 아니라 실제로 조정해야 할 현실 조건이 섞여 있어요.
           </label>
         </div>
-        ${
-          w.hasRealityIssue
-            ? `<div style="margin-top:10px;">
-                <input id="ws-reality-note" class="input" style="background:#fff;" type="text" value="${escapeHtml(w.realityNote)}" placeholder="실제 현실 조건 1가지를 적어주세요 (예: 이번 주 업무량이 물리적으로 초과됨)" />
-              </div>`
-            : ''
-        }
+        <div id="ws-reality-wrap" style="margin-top:10px;display:${w.hasRealityIssue ? 'block' : 'none'};">
+          <input id="ws-reality-note" class="input" data-ws-autosave style="background:#fff;" type="text" value="${escapeHtml(w.realityNote)}" placeholder="실제 현실 조건 1가지를 적어주세요 (예: 이번 주 업무량이 물리적으로 초과됨)" />
+        </div>
       </div>
 
       <div class="duality-grid">
@@ -591,7 +715,7 @@ function renderWsStep4(w, type) {
             .map((ex) => `<button type="button" class="chip-suggestion" data-fill-letgo="${escapeHtml(ex)}">${escapeHtml(ex)}</button>`)
             .join('')}
         </div>
-        <input id="ws-letgo" class="input" type="text" value="${escapeHtml(w.letGo)}" placeholder="오늘 밤에는 잠시 내려놓아도 괜찮은 생각이나 일" />
+        <input id="ws-letgo" class="input" data-ws-autosave type="text" value="${escapeHtml(w.letGo)}" placeholder="오늘 밤에는 잠시 내려놓아도 괜찮은 생각이나 일" />
       </div>
 
       <div class="field">
@@ -601,13 +725,13 @@ function renderWsStep4(w, type) {
             .map((ex) => `<button type="button" class="chip-suggestion" data-fill-exp="${escapeHtml(ex)}">${escapeHtml(ex)}</button>`)
             .join('')}
         </div>
-        <textarea id="ws-exp" class="textarea" placeholder="예: 내일 오전 10분에 10분만 확인하고, 오늘 밤에는 메신저 알림을 꺼둔다.">${escapeHtml(w.experiment)}</textarea>
+        <textarea id="ws-exp" class="textarea" data-ws-autosave placeholder="예: 내일 오전 10분에 10분만 확인하고, 오늘 밤에는 메신저 알림을 꺼둔다.">${escapeHtml(w.experiment)}</textarea>
       </div>
 
       <div class="field">
         <label for="ws-support">4. 혼자 버티지 않을 의존 포인트 (도움 요청 · 확인 한 마디 · 경계)</label>
         <p class="field-help">혼자 밀어붙이기 어려워질 때 누구에게 어떤 가벼운 말을 건네거나 잠시 멈출까요?</p>
-        <input id="ws-support" class="input" type="text" value="${escapeHtml(w.supportLine)}" placeholder="예: '우선순위를 같이 정해주실 수 있을까요?'라고 물어보기 / 친한 친구에게 5분 말하기" />
+        <input id="ws-support" class="input" data-ws-autosave type="text" value="${escapeHtml(w.supportLine)}" placeholder="예: '우선순위를 같이 정해주실 수 있을까요?'라고 물어보기 / 친한 친구에게 5분 말하기" />
       </div>
 
       <div class="field">
@@ -617,7 +741,7 @@ function renderWsStep4(w, type) {
             .map((s) => `<button type="button" class="chip-suggestion" data-fill-calm="${escapeHtml(s)}">"${escapeHtml(s)}"</button>`)
             .join('')}
         </div>
-        <input id="ws-calm" class="input" type="text" value="${escapeHtml(w.calmingSentence)}" placeholder="나에게 가장 편안하게 들리는 문장으로 고쳐 써보세요" />
+        <input id="ws-calm" class="input" data-ws-autosave type="text" value="${escapeHtml(w.calmingSentence)}" placeholder="나에게 가장 편안하게 들리는 문장으로 고쳐 써보세요" />
       </div>
 
       <div class="step-actions">
@@ -629,15 +753,13 @@ function renderWsStep4(w, type) {
 }
 
 function renderWsStep5(w, type) {
-  const diff = w.tempBefore - w.tempAfter;
-  const diffText =
-    diff > 0
-      ? `온도가 ${diff}도 내려갔어요. 작은 여유가 생겼네요.`
-      : diff === 0
-      ? `온도가 그대로여도 괜찮아요. 불안을 안개에서 장면으로 꺼내놓은 것만으로 이미 다릅니다.`
-      : `장면을 들여다보며 감각이 더 또렷해진 것일 수 있어요. 오늘은 여기까지 살펴본 것만으로 충분합니다.`;
-
-  const todayStr = new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
+  const diffText = getTempDiffMessage(w.tempBefore, w.tempAfter);
+  const cutNodeLabel = type.autoLoop[Math.max(0, Math.min(w.cutIndex ?? 1, type.autoLoop.length - 2))];
+  const todayStr = new Date(w.createdAt || Date.now()).toLocaleDateString('ko-KR', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
 
   return `
     <div class="prescription-paper">
@@ -654,7 +776,7 @@ function renderWsStep5(w, type) {
         <span class="loop-label">✂️ 루프 해체 요약</span>
         <div style="font-size:14px;display:grid;gap:8px;">
           <div><strong>기존 자동 재생:</strong> ${escapeHtml(w.innerVoice || type.tagline)}</div>
-          <div><strong>✂️ 끊기 포인트:</strong> ${type.cutPoint}</div>
+          <div><strong>✂️ 내가 고른 끊기 지점:</strong> 「${cutNodeLabel}」 직후 · ${type.cutPoint}</div>
           <div style="color:var(--sage-dark);"><strong>🟢 오늘의 새 선택:</strong> ${escapeHtml(w.experiment || '작은 행동 하나 선택하기')}</div>
         </div>
       </div>
@@ -666,7 +788,7 @@ function renderWsStep5(w, type) {
         </div>
         <div class="rx-block">
           <h4>🫀 몸의 신호 & 지운 감각</h4>
-          <p>${escapeHtml([...w.bodySignals, ...w.erasedSenses].join(', ') || '아직 모르겠음 (빈칸 허용)')}</p>
+          <p>${escapeHtml([...(w.bodySignals || []), ...(w.erasedSenses || [])].join(', ') || '아직 모르겠음 (빈칸 허용)')}</p>
         </div>
         <div class="rx-block">
           <h4>✅ 확인된 사실</h4>
@@ -703,13 +825,14 @@ function renderWsStep5(w, type) {
           <span class="temp-value" id="temp-after-val">${w.tempBefore} → ${w.tempAfter} / 10</span>
         </div>
         <input type="range" min="1" max="10" value="${w.tempAfter}" id="ws-temp-after" class="range-slider" />
-        <p style="margin:10px 0 0;font-size:13.5px;color:var(--sage-dark);">${diffText}</p>
+        <p id="temp-diff-text" style="margin:10px 0 0;font-size:13.5px;color:var(--sage-dark);">${diffText}</p>
       </div>
 
       <div class="step-actions no-print">
         <button class="btn btn-ghost" data-ws-step="4">← 수정하기</button>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button class="btn btn-secondary btn-sm" id="btn-copy-md">📋 노션용 마크다운 복사</button>
+          <button class="btn btn-secondary btn-sm" id="btn-download-png">🖼️ 카드로 저장(PNG)</button>
+          <button class="btn btn-secondary btn-sm" id="btn-copy-md">📋 노션 마크다운 복사</button>
           <button class="btn btn-secondary btn-sm" id="btn-print-rx">🖨️ 인쇄 / PDF</button>
           <button class="btn btn-primary" id="btn-save-journal">
             ${w.savedId ? '✓ 기록장에 업데이트' : '💾 마음 기록장에 저장'}
@@ -753,12 +876,41 @@ function renderBreathingWidget(compact = false) {
 
 function renderGrounding() {
   const act = MICRO_BODY_ACTIONS[state.rouletteIndex % MICRO_BODY_ACTIONS.length];
+  const bf = state.brakeForm;
+
+  const parkedHtml =
+    state.parkedDecisions.length > 0
+      ? `
+      <div style="margin-top:22px;padding-top:18px;border-top:1px dashed var(--border-strong);">
+        <div style="font-size:13px;font-weight:700;color:var(--ink-secondary);margin-bottom:8px;">
+          ⏳ 지금 브레이크에 걸어둔 결정 (${state.parkedDecisions.length}건)
+        </div>
+        <div class="parked-list">
+          ${state.parkedDecisions
+            .map((item) => {
+              const status = formatRemainingTime(item.unlockAt);
+              return `
+              <div class="parked-item">
+                <div>
+                  <span class="parked-timer ${status.ready ? 'ready' : ''}">${status.label}</span>
+                  <div style="font-size:14.5px;font-weight:600;margin-top:6px;">보류한 0/100 결정: “${escapeHtml(item.decision)}”</div>
+                  <div style="font-size:13.5px;color:var(--sage-dark);margin-top:3px;">선택한 중간값: ${escapeHtml(item.midwayAction)}</div>
+                </div>
+                <button class="btn btn-ghost btn-sm" data-release-brake="${item.id}">
+                  ${status.ready ? '✓ 확인 완료 · 비우기' : '보류 해제'}
+                </button>
+              </div>`;
+            })
+            .join('')}
+        </div>
+      </div>`
+      : '';
 
   return `
     <div class="section-head">
       <div>
         <span class="eyebrow">🌿 지금 당장 진정 · 생각에서 몸으로</span>
-        <h2>생각이 멈추지 않을 때는, 분석보다 몸이 먼저입니다.</h2>
+        <h2>생각이 멈추지 않을 때는, 분석보다 몸과 브레이크가 먼저입니다.</h2>
         <p>불안할 때 분비되는 노르아드레날린은 "더 생각하라"가 아니라 "움직이라"는 신호입니다.</p>
       </div>
     </div>
@@ -783,6 +935,61 @@ function renderGrounding() {
       </div>
     </div>
 
+    <section class="brake-card">
+      <span class="eyebrow" style="background:var(--terracotta-soft);color:var(--terracotta);">🛑 1→100 브레이크 · 결정 속도 지연 장치</span>
+      <h3 class="serif" style="font-size:22px;margin-bottom:8px;">문제는 감정이 아니라, 감정이 올라올 때 ‘결정’까지 같이 올라오는 속도입니다.</h3>
+      <p style="font-size:14.5px;color:var(--ink-secondary);margin-top:0;">
+        작은 신호(1)가 공격·처벌 예고(100)로 튀어 <strong>손절·포기·전면중단(0/100)</strong>을 내리고 싶을 때,
+        결정에 <strong>시간</strong>을 끼워 넣고 <strong>중간값(30~60)</strong>을 골라둡니다.
+      </p>
+
+      <div class="field" style="margin-top:18px;">
+        <label for="brake-decision">1. 지금 당장 내리고 싶은 0/100 극단 결정은 무엇인가요?</label>
+        <div class="chip-group" style="margin-bottom:10px;">
+          ${BRAKE_DECISION_PRESETS.map(
+            (p) => `<button type="button" class="chip-suggestion" data-fill-brake="${escapeHtml(p)}">"${escapeHtml(p)}"</button>`
+          ).join('')}
+        </div>
+        <input id="brake-decision" class="input" type="text" value="${escapeHtml(bf.decision)}" placeholder="예: 그냥 다 접고 그만두자 / 이 관계 정리하자" />
+      </div>
+
+      <div class="field">
+        <label>2. 이 결론을 얼마나 유예할까요? (지금은 결론 금지 시간)</label>
+        <div class="chip-group">
+          ${[
+            { h: 3, label: '3시간 뒤 다시 보기' },
+            { h: 12, label: '12시간 뒤 (반나절 쿨다운)' },
+            { h: 24, label: '24시간 뒤 (내일 같은 시각)' },
+          ]
+            .map(
+              (opt) =>
+                `<button type="button" class="chip ${bf.hours === opt.h ? 'active' : ''}" data-brake-hours="${opt.h}">${opt.label}</button>`
+            )
+            .join('')}
+        </div>
+      </div>
+
+      <div class="field" style="margin-bottom:16px;">
+        <label>3. 0과 100 대신, 쿨다운 동안 취할 중간값 행동 하나를 골라보세요</label>
+        <div class="brake-midway-grid">
+          ${BRAKE_MIDWAY_ACTIONS.map(
+            (m, idx) => `
+            <button type="button" class="midway-card ${bf.midwayIndex === idx ? 'selected' : ''}" data-brake-midway="${idx}">
+              <span class="midway-badge">${m.level}</span>
+              <strong>${m.title}</strong>
+              <span>${m.desc}</span>
+            </button>`
+          ).join('')}
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;">
+        <button type="button" class="btn btn-primary" id="btn-park-decision">🛑 결론 유예하고 중간값 선택하기</button>
+      </div>
+
+      ${parkedHtml}
+    </section>
+
     <div class="card" style="margin-top:24px;">
       <span class="eyebrow">🧠 분석 후킹 멈춤 체크</span>
       <h3 class="serif" style="font-size:20px;margin-bottom:8px;">지금 더 검색하거나 분석하고 싶은 이유는 무엇인가요?</h3>
@@ -804,8 +1011,8 @@ function renderGrounding() {
   `;
 }
 
-function renderLibrary() {
-  const q = state.libraryQuery.trim().toLowerCase();
+function renderLibraryCards(query) {
+  const q = query.trim().toLowerCase();
   const filtered = PRINCIPLES_LIBRARY.filter(
     (p) =>
       !q ||
@@ -815,29 +1022,122 @@ function renderLibrary() {
       p.body.toLowerCase().includes(q)
   );
 
+  if (filtered.length === 0) {
+    return `<div class="empty-state" style="grid-column:1 / -1;padding:40px 20px;">검색어와 일치하는 원리가 없어요. 다른 키워드로 찾아보세요.</div>`;
+  }
+
+  return filtered
+    .map(
+      (p) => `
+      <article class="principle-card">
+        <span class="principle-tag">${p.tag}</span>
+        <h3>${p.title}</h3>
+        <p class="summary">${p.summary}</p>
+        <p class="body">${p.body}</p>
+        <div class="principle-q"><strong>자기탐구 질문:</strong> ${p.question}</div>
+      </article>`
+    )
+    .join('');
+}
+
+function renderLibrary() {
   return `
     <div class="section-head">
       <div>
         <span class="eyebrow">📚 노션 「불안에서 자기 삶으로」 연구 기반</span>
-        <h2>불안에서 안정으로 가는 7가지 핵심 원리</h2>
+        <h2>불안에서 안정으로 가는 ${PRINCIPLES_LIBRARY.length}가지 핵심 원리</h2>
         <p>불안을 없애려 싸우는 대신, 자기 감각과 선택권을 회복하는 전환의 원리들을 모았습니다.</p>
       </div>
-      <input id="lib-search" class="input" style="max-width:260px;" type="search" placeholder="원리 검색 (예: 이중성, 신경계, 통제)" value="${escapeHtml(state.libraryQuery)}" />
+      <input id="lib-search" class="input" style="max-width:300px;" type="search" placeholder="원리 검색 (브레이크, 이중성, 통제)" value="${escapeHtml(state.libraryQuery)}" />
     </div>
 
-    <div class="library-grid">
-      ${filtered
-        .map(
-          (p) => `
-          <article class="principle-card">
-            <span class="principle-tag">${p.tag}</span>
-            <h3>${p.title}</h3>
-            <p class="summary">${p.summary}</p>
-            <p class="body">${p.body}</p>
-            <div class="principle-q"><strong>자기탐구 질문:</strong> ${p.question}</div>
-          </article>`
-        )
-        .join('')}
+    <div class="library-grid" id="library-grid">
+      ${renderLibraryCards(state.libraryQuery)}
+    </div>
+  `;
+}
+
+function renderJournalInsights(items) {
+  if (items.length === 0) return '';
+
+  // Temperature trend chart (last up to 8 entries, chronological left -> right)
+  const recent = items.slice(0, 8).reverse();
+  const w = 440;
+  const h = 150;
+  const padX = 28;
+  const padY = 20;
+  const chartW = w - padX * 2;
+  const chartH = h - padY * 2;
+
+  const toX = (i) => (recent.length === 1 ? w / 2 : padX + (i / (recent.length - 1)) * chartW);
+  const toY = (val) => padY + chartH - ((Math.max(1, Math.min(10, val)) - 1) / 9) * chartH;
+
+  const beforePts = recent.map((it, i) => `${toX(i).toFixed(1)},${toY(it.tempBefore || 5).toFixed(1)}`).join(' ');
+  const afterPts = recent.map((it, i) => `${toX(i).toFixed(1)},${toY(it.tempAfter || 5).toFixed(1)}`).join(' ');
+
+  const circles = recent
+    .map((it, i) => {
+      const x = toX(i).toFixed(1);
+      const yB = toY(it.tempBefore || 5).toFixed(1);
+      const yA = toY(it.tempAfter || 5).toFixed(1);
+      return `
+        <line x1="${x}" y1="${yB}" x2="${x}" y2="${yA}" stroke="#d5cbb9" stroke-dasharray="3,3" stroke-width="1.5" />
+        <circle cx="${x}" cy="${yB}" r="4.5" fill="#c2714f" />
+        <circle cx="${x}" cy="${yA}" r="5" fill="#486b5a" />
+      `;
+    })
+    .join('');
+
+  // Top recurring signals & erased senses
+  const signalCounts = {};
+  items.forEach((it) => {
+    [...(it.bodySignals || []), ...(it.erasedSenses || [])].forEach((s) => {
+      if (!s || s.includes('모르겠')) return;
+      signalCounts[s] = (signalCounts[s] || 0) + 1;
+    });
+  });
+  const topSignals = Object.entries(signalCounts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5);
+
+  return `
+    <div class="insights-panel">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="font-size:14px;">📈 최근 불안 온도 흐름 (장면 전 → 후)</strong>
+          <span style="font-size:12px;color:var(--ink-muted);">
+            <span style="color:#c2714f;font-weight:700;">● 전</span> &nbsp;
+            <span style="color:#486b5a;font-weight:700;">● 후</span>
+          </span>
+        </div>
+        <div class="chart-wrap">
+          <svg viewBox="0 0 ${w} ${h}" width="100%" height="150" role="img" aria-label="불안 온도 변화 추이">
+            <line x1="${padX}" y1="${toY(10)}" x2="${w - padX}" y2="${toY(10)}" stroke="#eee8dd" />
+            <line x1="${padX}" y1="${toY(5)}" x2="${w - padX}" y2="${toY(5)}" stroke="#eee8dd" stroke-dasharray="4,4" />
+            <line x1="${padX}" y1="${toY(1)}" x2="${w - padX}" y2="${toY(1)}" stroke="#eee8dd" />
+            <text x="6" y="${toY(10) + 4}" font-size="10" fill="#7b8780">10</text>
+            <text x="10" y="${toY(5) + 4}" font-size="10" fill="#7b8780">5</text>
+            <text x="10" y="${toY(1) + 4}" font-size="10" fill="#7b8780">1</text>
+            ${recent.length > 1 ? `<polyline fill="none" stroke="#c2714f" stroke-width="2" stroke-opacity="0.55" points="${beforePts}" />` : ''}
+            ${recent.length > 1 ? `<polyline fill="none" stroke="#486b5a" stroke-width="2.5" points="${afterPts}" />` : ''}
+            ${circles}
+          </svg>
+        </div>
+      </div>
+
+      <div>
+        <strong style="font-size:14px;">🫀 자주 포착된 몸의 신호 · 지운 감각</strong>
+        <p style="font-size:12.5px;color:var(--ink-muted);margin:4px 0 8px;">
+          반복해서 나타나는 신호는 내 신경계가 가장 먼저 보내는 알림입니다.
+        </p>
+        <div class="pattern-tags">
+          ${
+            topSignals.length > 0
+              ? topSignals.map(([label, cnt]) => `<span class="pattern-tag">${escapeHtml(label)}<strong>${cnt}회</strong></span>`).join('')
+              : `<span style="font-size:13px;color:var(--ink-muted);">기록이 조금 더 쌓이면 내 패턴이 여기에 나타납니다.</span>`
+          }
+        </div>
+      </div>
     </div>
   `;
 }
@@ -866,9 +1166,14 @@ function renderJournal() {
       <div>
         <span class="eyebrow">📓 나만의 불안 → 안정 아카이브</span>
         <h2>내 마음 기록장</h2>
-        <p>모든 기록은 이 브라우저(로컬)에만 안전하게 보관됩니다. 성과가 아니라 작은 발견을 남기는 곳입니다.</p>
+        <p>모든 기록은 이 브라우저(로컬)에만 보관됩니다. 성적표가 아니라, 다시 검토할 수 있는 내 삶의 관찰 자료입니다.</p>
       </div>
-      <button class="btn btn-primary btn-sm" data-go-quiz>+ 새 불안 장면 기록하기</button>
+      <div class="journal-toolbar">
+        <button class="btn btn-secondary btn-sm" id="btn-export-json">⬇️ 백업(JSON)</button>
+        <button class="btn btn-secondary btn-sm" id="btn-import-json">⬆️ 복원</button>
+        <input type="file" id="input-import-json" accept="application/json" style="display:none;" />
+        <button class="btn btn-primary btn-sm" data-go-quiz>+ 새 장면 기록</button>
+      </div>
     </div>
 
     <div class="stats-row">
@@ -885,6 +1190,8 @@ function renderJournal() {
         <div class="stat-value">${avgDrop}</div>
       </div>
     </div>
+
+    ${renderJournalInsights(items)}
 
     ${
       total === 0
@@ -930,8 +1237,19 @@ function renderJournal() {
                 </div>
                 <p style="margin:0 0 8px;font-size:14.5px;"><strong>장면:</strong> ${escapeHtml(it.scene || '기록 생략')}</p>
                 <p style="margin:0 0 8px;font-size:14px;color:var(--ink-secondary);"><strong>10분 작은 선택:</strong> ${escapeHtml(it.experiment || '—')}</p>
-                <p style="margin:0 0 12px;font-family:var(--font-serif);color:var(--sage-dark);font-size:15px;">“${escapeHtml(it.calmingSentence)}”</p>
-                <div style="display:flex;gap:8px;justify-content:flex-end;">
+                <p style="margin:0 0 10px;font-family:var(--font-serif);color:var(--sage-dark);font-size:15px;">“${escapeHtml(it.calmingSentence)}”</p>
+
+                <div class="reflection-box">
+                  <label for="learned-${it.id}">🌱 해봤더니 뭘 알게 됐어요? (실패 판정 말고 관찰 데이터 남기기)</label>
+                  <div class="reflection-row">
+                    <input id="learned-${it.id}" class="input" style="padding:9px 12px;font-size:13.5px;background:#fff;" type="text" value="${escapeHtml(it.learned || '')}" placeholder="예: 1시간 폰을 떼어두니 생각보다 별일이 안 일어났다 / 안 맞았다면 왜 안 맞았는지" />
+                    <button class="btn btn-secondary btn-sm" data-save-learned="${it.id}">저장</button>
+                  </div>
+                </div>
+
+                <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap;">
+                  <button class="btn btn-ghost btn-sm" data-open-entry="${it.id}">🔍 처방전 다시 열기</button>
+                  <button class="btn btn-ghost btn-sm" data-png-entry="${it.id}">🖼️ PNG 카드</button>
                   <button class="btn btn-ghost btn-sm" data-copy-entry="${it.id}">📋 마크다운 복사</button>
                   <button class="btn btn-ghost btn-sm" data-delete-entry="${it.id}" style="color:#b85a5a;">삭제</button>
                 </div>
@@ -948,11 +1266,13 @@ function renderJournal() {
 function buildNotionMarkdown(entry) {
   const t = getType(entry.typeId);
   const dateStr = new Date(entry.createdAt || Date.now()).toLocaleDateString('ko-KR');
+  const cutNode = t.autoLoop[Math.max(0, Math.min(entry.cutIndex ?? 1, t.autoLoop.length - 2))];
   return [
     `## 💊 불안 해열 처방전 — ${t.name} (${dateStr})`,
     `- **불안 온도 변화:** ${entry.tempBefore}/10 → ${entry.tempAfter}/10`,
     `- **장면:** ${entry.scene || '(미작성)'}`,
     `- **자동 재생된 내면의 말:** ${entry.innerVoice || t.tagline}`,
+    `- **내가 고른 루프 끊기 지점:** 「${cutNode}」 직후`,
     `- **몸의 신호:** ${entry.bodySignals?.join(', ') || '(미선택)'}`,
     `- **확인된 사실:** ${entry.facts || '(미작성)'}`,
     `- **아직 모르는 예상:** ${entry.guesses || '(미작성)'}`,
@@ -963,6 +1283,7 @@ function buildNotionMarkdown(entry) {
     `- **24시간 안 10분 작은 선택:** ${entry.experiment || '(미작성)'}`,
     `- **의존 포인트(도움/경계):** ${entry.supportLine || '(미작성)'}`,
     `- **오늘의 해열 문장:** "${entry.calmingSentence || t.calmingSentences[0]}"`,
+    entry.learned ? `- **해봤더니 알게 된 점:** ${entry.learned}` : null,
   ]
     .filter(Boolean)
     .join('\n');
@@ -1047,13 +1368,67 @@ function syncWorkshopInputs() {
   if (document.getElementById('ws-exp')) w.experiment = val('ws-exp');
   if (document.getElementById('ws-support')) w.supportLine = val('ws-support');
   if (document.getElementById('ws-calm')) w.calmingSentence = val('ws-calm');
+  saveDraft();
+}
+
+function bindLoopEvents() {
+  document.querySelectorAll('[data-cut-idx]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const scope = el.getAttribute('data-cut-scope');
+      const idx = Number(el.getAttribute('data-cut-idx'));
+      const type = scope === 'quiz' ? state.quizResult?.primary : getType(state.workshop.typeId);
+      if (!type) return;
+      const clamped = Math.min(idx, type.autoLoop.length - 2);
+      if (scope === 'quiz') {
+        state.quizCutIndex = clamped;
+      } else {
+        syncWorkshopInputs();
+        state.workshop.cutIndex = clamped;
+        saveDraft();
+      }
+      const container = document.getElementById(`loop-box-${scope}`);
+      if (container) {
+        container.outerHTML = renderInteractiveLoop(type, clamped, scope);
+        bindLoopEvents();
+      }
+    });
+  });
 }
 
 function bindViewEvents() {
+  bindLoopEvents();
+
+  // Draft resume / discard on Home
+  const resumeBtn = document.getElementById('btn-resume-draft');
+  if (resumeBtn) {
+    resumeBtn.addEventListener('click', () => {
+      const draft = loadDraft();
+      if (!draft) return;
+      state.workshop = { ...createEmptyWorkshop(draft.typeId), ...draft };
+      navigate('workshop');
+    });
+  }
+
+  const discardBtn = document.getElementById('btn-discard-draft');
+  if (discardBtn) {
+    discardBtn.addEventListener('click', () => {
+      clearDraft();
+      showToast('임시저장된 초안을 비웠어요.');
+      render();
+    });
+  }
+
   // Start workshop by type
   document.querySelectorAll('[data-start-type]').forEach((el) => {
     el.addEventListener('click', () => startWorkshop(el.getAttribute('data-start-type')));
   });
+
+  const startFromQuizBtn = document.getElementById('btn-start-from-quiz');
+  if (startFromQuizBtn && state.quizResult?.primary) {
+    startFromQuizBtn.addEventListener('click', () => {
+      startWorkshop(state.quizResult.primary.id, state.quizCutIndex);
+    });
+  }
 
   document.querySelectorAll('[data-go-quiz]').forEach((el) => {
     el.addEventListener('click', () => {
@@ -1105,6 +1480,11 @@ function bindViewEvents() {
     });
   }
 
+  // Workshop auto-save on input
+  document.querySelectorAll('[data-ws-autosave]').forEach((el) => {
+    el.addEventListener('input', syncWorkshopInputs);
+  });
+
   // Workshop navigation & inputs
   const typeSwitch = document.getElementById('ws-type-switch');
   if (typeSwitch) {
@@ -1112,9 +1492,11 @@ function bindViewEvents() {
       syncWorkshopInputs();
       const newType = getType(e.target.value);
       state.workshop.typeId = newType.id;
+      state.workshop.cutIndex = 1;
       if (!state.workshop.calmingSentence) {
         state.workshop.calmingSentence = newType.calmingSentences[0];
       }
+      saveDraft();
       render();
     });
   }
@@ -1136,30 +1518,40 @@ function bindViewEvents() {
       state.workshop.innerVoice = text;
       const input = document.getElementById('ws-voice');
       if (input) input.value = text;
+      saveDraft();
     });
   });
 
+  // In-place toggle without full re-render jump
   document.querySelectorAll('[data-toggle-body]').forEach((el) => {
     el.addEventListener('click', () => {
-      syncWorkshopInputs();
       const sig = el.getAttribute('data-toggle-body');
       const arr = state.workshop.bodySignals;
       const idx = arr.indexOf(sig);
-      if (idx >= 0) arr.splice(idx, 1);
-      else arr.push(sig);
-      render();
+      if (idx >= 0) {
+        arr.splice(idx, 1);
+        el.classList.remove('active');
+      } else {
+        arr.push(sig);
+        el.classList.add('active');
+      }
+      saveDraft();
     });
   });
 
   document.querySelectorAll('[data-toggle-sense]').forEach((el) => {
     el.addEventListener('click', () => {
-      syncWorkshopInputs();
       const s = el.getAttribute('data-toggle-sense');
       const arr = state.workshop.erasedSenses;
       const idx = arr.indexOf(s);
-      if (idx >= 0) arr.splice(idx, 1);
-      else arr.push(s);
-      render();
+      if (idx >= 0) {
+        arr.splice(idx, 1);
+        el.classList.remove('active');
+      } else {
+        arr.push(s);
+        el.classList.add('active');
+      }
+      saveDraft();
     });
   });
 
@@ -1169,23 +1561,27 @@ function bindViewEvents() {
       state.workshop.tempBefore = Number(e.target.value);
       const label = document.getElementById('temp-before-val');
       if (label) label.textContent = `${state.workshop.tempBefore} / 10`;
+      saveDraft();
     });
   }
 
   const realityCheck = document.getElementById('ws-reality-check');
   if (realityCheck) {
     realityCheck.addEventListener('change', (e) => {
-      syncWorkshopInputs();
       state.workshop.hasRealityIssue = e.target.checked;
-      render();
+      const wrap = document.getElementById('ws-reality-wrap');
+      if (wrap) wrap.style.display = e.target.checked ? 'block' : 'none';
+      saveDraft();
     });
   }
 
   document.querySelectorAll('[data-select-need]').forEach((el) => {
     el.addEventListener('click', () => {
-      syncWorkshopInputs();
       state.workshop.needed = el.getAttribute('data-select-need');
-      render();
+      document.querySelectorAll('[data-select-need]').forEach((btn) => {
+        btn.classList.toggle('active', btn === el);
+      });
+      saveDraft();
     });
   });
 
@@ -1195,6 +1591,7 @@ function bindViewEvents() {
       state.workshop.letGo = t;
       const inp = document.getElementById('ws-letgo');
       if (inp) inp.value = t;
+      saveDraft();
     });
   });
 
@@ -1204,6 +1601,7 @@ function bindViewEvents() {
       state.workshop.experiment = t;
       const inp = document.getElementById('ws-exp');
       if (inp) inp.value = t;
+      saveDraft();
     });
   });
 
@@ -1213,14 +1611,28 @@ function bindViewEvents() {
       state.workshop.calmingSentence = t;
       const inp = document.getElementById('ws-calm');
       if (inp) inp.value = t;
+      saveDraft();
     });
   });
 
+  // Fixed smooth slider update on Step 5 (no full render!)
   const tempAfter = document.getElementById('ws-temp-after');
   if (tempAfter) {
     tempAfter.addEventListener('input', (e) => {
       state.workshop.tempAfter = Number(e.target.value);
-      render();
+      const valEl = document.getElementById('temp-after-val');
+      const diffEl = document.getElementById('temp-diff-text');
+      if (valEl) valEl.textContent = `${state.workshop.tempBefore} → ${state.workshop.tempAfter} / 10`;
+      if (diffEl) diffEl.textContent = getTempDiffMessage(state.workshop.tempBefore, state.workshop.tempAfter);
+      saveDraft();
+    });
+  }
+
+  const pngBtn = document.getElementById('btn-download-png');
+  if (pngBtn) {
+    pngBtn.addEventListener('click', () => {
+      const ok = downloadPrescriptionPng(state.workshop, getType(state.workshop.typeId));
+      showToast(ok ? '처방전 요약 카드(PNG)를 저장했어요.' : '이미지 저장을 지원하지 않는 환경입니다.');
     });
   }
 
@@ -1261,6 +1673,7 @@ function bindViewEvents() {
           tried: false,
         });
       }
+      clearDraft();
       saveJournal();
       showToast('오늘의 안정 처방전을 마음 기록장에 저장했어요.');
       render();
@@ -1281,6 +1694,70 @@ function bindViewEvents() {
     });
   }
 
+  // 1->100 Brake events
+  const brakeInput = document.getElementById('brake-decision');
+  if (brakeInput) {
+    brakeInput.addEventListener('input', (e) => {
+      state.brakeForm.decision = e.target.value;
+    });
+  }
+
+  document.querySelectorAll('[data-fill-brake]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const text = el.getAttribute('data-fill-brake');
+      state.brakeForm.decision = text;
+      const inp = document.getElementById('brake-decision');
+      if (inp) inp.value = text;
+    });
+  });
+
+  document.querySelectorAll('[data-brake-hours]').forEach((el) => {
+    el.addEventListener('click', () => {
+      state.brakeForm.hours = Number(el.getAttribute('data-brake-hours'));
+      document.querySelectorAll('[data-brake-hours]').forEach((b) => b.classList.toggle('active', b === el));
+    });
+  });
+
+  document.querySelectorAll('[data-brake-midway]').forEach((el) => {
+    el.addEventListener('click', () => {
+      state.brakeForm.midwayIndex = Number(el.getAttribute('data-brake-midway'));
+      document.querySelectorAll('[data-brake-midway]').forEach((c) => c.classList.toggle('selected', c === el));
+    });
+  });
+
+  const parkBtn = document.getElementById('btn-park-decision');
+  if (parkBtn) {
+    parkBtn.addEventListener('click', () => {
+      const decision = (document.getElementById('brake-decision')?.value || state.brakeForm.decision).trim();
+      if (!decision) {
+        showToast('유예할 0/100 결정을 한 줄 적어주세요.');
+        return;
+      }
+      const midway = BRAKE_MIDWAY_ACTIONS[state.brakeForm.midwayIndex] || BRAKE_MIDWAY_ACTIONS[0];
+      state.parkedDecisions.unshift({
+        id: `brk_${Date.now()}`,
+        decision,
+        midwayAction: `${midway.level} · ${midway.title}`,
+        createdAt: Date.now(),
+        unlockAt: Date.now() + state.brakeForm.hours * 3600 * 1000,
+      });
+      state.brakeForm.decision = '';
+      saveParkedDecisions();
+      showToast(`${state.brakeForm.hours}시간 브레이크를 걸었어요. 지금은 중간값만 하면 충분합니다.`);
+      render();
+    });
+  }
+
+  document.querySelectorAll('[data-release-brake]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const id = el.getAttribute('data-release-brake');
+      state.parkedDecisions = state.parkedDecisions.filter((d) => d.id !== id);
+      saveParkedDecisions();
+      showToast('유예 목록에서 정리했어요.');
+      render();
+    });
+  });
+
   document.querySelectorAll('[data-analysis-check]').forEach((el) => {
     el.addEventListener('click', () => {
       state.analysisCheck = el.getAttribute('data-analysis-check');
@@ -1288,28 +1765,73 @@ function bindViewEvents() {
     });
   });
 
-  // Library search
+  // Library search (in-place update without fade flash)
   const libSearch = document.getElementById('lib-search');
   if (libSearch) {
     libSearch.addEventListener('input', (e) => {
       state.libraryQuery = e.target.value;
-      const cursorPos = e.target.selectionStart;
-      render();
-      const refreshed = document.getElementById('lib-search');
-      if (refreshed) {
-        refreshed.focus();
-        refreshed.setSelectionRange(cursorPos, cursorPos);
-      }
+      const grid = document.getElementById('library-grid');
+      if (grid) grid.innerHTML = renderLibraryCards(state.libraryQuery);
     });
   }
 
   // Journal actions
+  const exportJsonBtn = document.getElementById('btn-export-json');
+  if (exportJsonBtn) {
+    exportJsonBtn.addEventListener('click', () => {
+      const payload = {
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        journal: state.journal,
+        parkedDecisions: state.parkedDecisions,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `장면_마음기록장_백업_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('마음 기록장을 JSON 파일로 백업했어요.');
+    });
+  }
+
+  const importJsonBtn = document.getElementById('btn-import-json');
+  const importInput = document.getElementById('input-import-json');
+  if (importJsonBtn && importInput) {
+    importJsonBtn.addEventListener('click', () => importInput.click());
+    importInput.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (Array.isArray(data.journal)) {
+          const existingIds = new Set(state.journal.map((it) => it.id));
+          const merged = [...data.journal.filter((it) => !existingIds.has(it.id)), ...state.journal];
+          state.journal = merged;
+          saveJournal();
+        }
+        if (Array.isArray(data.parkedDecisions)) {
+          const existingB = new Set(state.parkedDecisions.map((it) => it.id));
+          state.parkedDecisions = [...data.parkedDecisions.filter((it) => !existingB.has(it.id)), ...state.parkedDecisions];
+          saveParkedDecisions();
+        }
+        showToast('백업 기록을 안전하게 복원했어요.');
+        render();
+      } catch {
+        showToast('올바른 백업 JSON 파일이 아닙니다.');
+      }
+    });
+  }
+
   const seedBtn = document.getElementById('btn-seed-sample');
   if (seedBtn) {
     seedBtn.addEventListener('click', () => {
       state.journal.unshift({
         id: `rx_sample_${Date.now()}`,
         typeId: 'attachment',
+        cutIndex: 1,
         scene: '낮에 보낸 제안 메시지에 반나절째 답장이 없어서 계속 휴대폰을 확인했다.',
         innerVoice: '내가 이상하게 말했나? 혹시 싫어졌나?',
         bodySignals: ['가슴 답답함 · 두근거림'],
@@ -1318,15 +1840,16 @@ function bindViewEvents() {
         guesses: '상대가 나를 싫어하게 되거나 관계가 멀어질 것 같다.',
         hasRealityIssue: false,
         realityNote: '',
-        erasedSenses: ['사실 서운하고, 확인받고 싶고, 혼자 두려웠다'],
+        erasedSenses: ['무서웠다 · 버거웠다'],
         needed: '확인',
         letGo: '상대의 침묵을 내 잘못으로 해석하는 자동 추측',
         experiment: '"내일까지 확인이 필요해서요. 가능할 때 알려주세요"라고 담백하게 한 번 묻고 1시간 휴대폰 내려놓기',
         supportLine: '추측이 다시 올라오면 10분 산책하며 몸 긴장 풀기',
         calmingSentence: '답장이 늦은 것은 사실이지만, 나를 싫어한다는 것은 아직 모르는 일이다.',
         tempAfter: 4,
+        learned: '1시간 뒤 차분히 확인하니 그냥 회의 중이었다. 확인 1번으로 충분했다.',
         createdAt: Date.now(),
-        tried: false,
+        tried: true,
       });
       saveJournal();
       showToast('예시 기록 1건을 불러왔어요.');
@@ -1343,6 +1866,37 @@ function bindViewEvents() {
         saveJournal();
         render();
       }
+    });
+  });
+
+  document.querySelectorAll('[data-save-learned]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const id = el.getAttribute('data-save-learned');
+      const item = state.journal.find((it) => it.id === id);
+      const inp = document.getElementById(`learned-${id}`);
+      if (item && inp) {
+        item.learned = inp.value.trim();
+        if (item.learned) item.tried = true;
+        saveJournal();
+        showToast('실험 후 알게 된 관찰을 기록했어요.');
+        render();
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-open-entry]').forEach((el) => {
+    el.addEventListener('click', () => {
+      openJournalEntryInWorkshop(el.getAttribute('data-open-entry'));
+    });
+  });
+
+  document.querySelectorAll('[data-png-entry]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const id = el.getAttribute('data-png-entry');
+      const item = state.journal.find((it) => it.id === id);
+      if (!item) return;
+      const ok = downloadPrescriptionPng(item, getType(item.typeId));
+      showToast(ok ? '처방전 요약 카드(PNG)를 저장했어요.' : '이미지 저장에 실패했어요.');
     });
   });
 
