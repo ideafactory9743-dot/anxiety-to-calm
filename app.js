@@ -15,6 +15,18 @@ import { downloadPrescriptionPng } from './cardExport.js';
 const STORAGE_KEY = 'jangmyeon_mind_journal_v1';
 const DRAFT_KEY = 'jangmyeon_workshop_draft_v1';
 const BRAKE_KEY = 'jangmyeon_parked_decisions_v1';
+// Cloudflare Worker 배포 후 생성된 URL을 넣으면 설문 익명 응답이 노션 DB로 자동 적재됩니다.
+const SURVEY_RELAY_URL = '';
+
+const NOTION_TYPE_LABELS = {
+  impostor: '자격의심',
+  comparison: '비교·남의기준',
+  failure: '실패·평가공포',
+  attachment: '관계·눈치',
+  money_control: '돈·혼자버티기',
+  overthinking: '생각과잉·검색',
+  foggy: '막연한안개',
+};
 
 const state = {
   view: 'home', // home | quiz | quizResult | workshop | grounding | library | journal
@@ -489,8 +501,45 @@ function computeQuizResult() {
 
   const primary = getType(sorted[0][0]);
   const secondary = sorted[1] && sorted[1][1] > 0 ? getType(sorted[1][0]) : null;
-  state.quizResult = { primary, secondary, topSpectrum };
+  state.quizResult = { primary, secondary, topSpectrum, feedbackSent: false };
   state.quizCutIndex = 1;
+  submitAnonymousSurvey({ source: '웹앱 설문' });
+}
+
+function buildSurveyPayload({ feedback = '', source = '웹앱 설문' } = {}) {
+  const res = state.quizResult;
+  if (!res) return null;
+  const answers = {};
+  DIAGNOSTIC_QUESTIONS.forEach((q, idx) => {
+    const picks = Array.isArray(state.quizAnswers[idx]) ? state.quizAnswers[idx] : [];
+    answers[q.id] = picks
+      .map((optIdx, rank) => `${rank + 1}순위: ${q.options[optIdx]?.label || ''}`)
+      .join(' / ') || '(건너뜀)';
+  });
+  return {
+    primary: NOTION_TYPE_LABELS[res.primary.id] || '막연한안개',
+    secondary: res.secondary ? NOTION_TYPE_LABELS[res.secondary.id] || '없음' : '없음',
+    overlap: (res.topSpectrum || []).map((it) => NOTION_TYPE_LABELS[it.type.id] || it.type.shortName),
+    answers,
+    feedback,
+    source,
+  };
+}
+
+async function submitAnonymousSurvey({ feedback = '', source = '웹앱 설문' } = {}) {
+  if (!SURVEY_RELAY_URL) return false;
+  const payload = buildSurveyPayload({ feedback, source });
+  if (!payload) return false;
+  try {
+    const res = await fetch(SURVEY_RELAY_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 function renderQuizResult() {
@@ -559,6 +608,20 @@ function renderQuizResult() {
             <p>${primary.talentSignal}</p>
           </div>
         </div>
+
+        ${
+          SURVEY_RELAY_URL
+            ? `<div class="reflection-box" style="margin-top:16px;">
+                <label for="quiz-anon-feedback">💬 지금 가장 마음에 걸리는 불안이나 궁금한 점을 익명으로 남겨보세요 (선택)</label>
+                <div class="reflection-row">
+                  <input id="quiz-anon-feedback" class="input" style="padding:9px 12px;font-size:13.5px;background:#fff;" type="text" placeholder="이름 없이 익명으로 전달되어, 다음 세미나와 글 주제에 반영됩니다." ${res.feedbackSent ? 'disabled' : ''} />
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-send-quiz-feedback" ${res.feedbackSent ? 'disabled' : ''}>
+                    ${res.feedbackSent ? '✓ 전달됨' : '익명 보내기'}
+                  </button>
+                </div>
+              </div>`
+            : ''
+        }
 
         <div class="step-actions">
           <button class="btn btn-ghost" data-retake-quiz>↻ 다시 진단하기</button>
@@ -1508,6 +1571,30 @@ function bindViewEvents() {
   if (startFromQuizBtn && state.quizResult?.primary) {
     startFromQuizBtn.addEventListener('click', () => {
       startWorkshop(state.quizResult.primary.id, state.quizCutIndex);
+    });
+  }
+
+  const sendFbBtn = document.getElementById('btn-send-quiz-feedback');
+  if (sendFbBtn && state.quizResult) {
+    sendFbBtn.addEventListener('click', async () => {
+      const inp = document.getElementById('quiz-anon-feedback');
+      const text = inp?.value.trim() || '';
+      if (!text) {
+        showToast('보낼 한 줄을 적어주세요.');
+        return;
+      }
+      sendFbBtn.disabled = true;
+      sendFbBtn.textContent = '전달 중...';
+      const ok = await submitAnonymousSurvey({ feedback: text, source: '결과 피드백' });
+      if (ok) {
+        state.quizResult.feedbackSent = true;
+        showToast('익명으로 잘 전달되었어요. 고맙습니다!');
+        render();
+      } else {
+        sendFbBtn.disabled = false;
+        sendFbBtn.textContent = '익명 보내기';
+        showToast('전달에 실패했어요. 잠시 후 다시 시도해 주세요.');
+      }
     });
   }
 
