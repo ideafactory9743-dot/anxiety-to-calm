@@ -378,17 +378,36 @@ function renderHome() {
 function renderQuiz() {
   const q = DIAGNOSTIC_QUESTIONS[state.quizIndex];
   const progress = Math.round(((state.quizIndex + 1) / DIAGNOSTIC_QUESTIONS.length) * 100);
-  const currentAnswer = state.quizAnswers[state.quizIndex];
+  const selectedList = Array.isArray(state.quizAnswers[state.quizIndex])
+    ? state.quizAnswers[state.quizIndex]
+    : [];
+  const isLast = state.quizIndex === DIAGNOSTIC_QUESTIONS.length - 1;
 
   const optionsHtml = q.options
-    .map(
-      (opt, idx) => `
-      <button class="option-btn ${currentAnswer === idx ? 'selected' : ''}" data-quiz-option="${idx}">
+    .map((opt, idx) => {
+      const rankIdx = selectedList.indexOf(idx);
+      const isFirst = rankIdx === 0;
+      const isSecond = rankIdx === 1;
+      const cls = isFirst ? 'selected' : isSecond ? 'selected-second' : '';
+      const badge = isFirst
+        ? '<span class="rank-pill">1순위</span>'
+        : isSecond
+        ? '<span class="rank-pill second">2순위</span>'
+        : '<span style="color:var(--ink-muted);font-size:13px;">선택</span>';
+      return `
+      <button type="button" class="option-btn ${cls}" data-quiz-option="${idx}">
         <span>${opt.label}</span>
-        <span>${currentAnswer === idx ? '✓' : '→'}</span>
-      </button>`
-    )
+        ${badge}
+      </button>`;
+    })
     .join('');
+
+  const statusText =
+    selectedList.length === 0
+      ? '최대 2개까지 고를 수 있어요. 1개만 골라도 바로 넘어갈 수 있습니다.'
+      : selectedList.length === 1
+      ? '1순위 선택 완료! 하나 더 겹치는 게 있다면 2순위로 추가하거나, 바로 다음으로 넘어가세요.'
+      : '1·2순위 2개 선택 완료! 충분합니다. 다음 질문으로 넘어가 볼까요?';
 
   return `
     <div class="narrow-wrap">
@@ -396,13 +415,37 @@ function renderQuiz() {
         <div class="progress-bar-track">
           <div class="progress-bar-fill" style="width:${progress}%"></div>
         </div>
-        <span class="eyebrow">${q.stepLabel}</span>
+
+        ${
+          state.quizIndex === 0
+            ? `<div class="quiz-guide-box">
+                <strong>💡 이것저것 다 내 얘기 같아 보여도 자연스러운 일입니다.</strong><br/>
+                인생 전체를 떠올리면 대부분 3~4개가 겹칩니다. <strong>최근 일주일 중 마음에 걸린 장면 딱 하나</strong>만 떠올리고,
+                제일 먼저 눈이 가는 <strong>1~2개</strong>만 가볍게 짚어주세요. (정답이 아니라 오늘 먼저 열어볼 문 하나를 고르는 과정입니다.)
+              </div>`
+            : ''
+        }
+
+        <span class="eyebrow">${q.stepLabel} · 1~2개 선택 가능</span>
         <h2 class="quiz-question">${q.question}</h2>
         <p class="quiz-hint">${q.hint}</p>
         <div class="option-list">${optionsHtml}</div>
+
+        <div class="quiz-status-bar">
+          <span id="quiz-status-text">${statusText}</span>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-quiz-skip" style="padding:4px 10px;font-size:12.5px;">
+            🌫️ 다 비슷해서 고르기 어려워요 (건너뛰기)
+          </button>
+        </div>
+
         <div class="step-actions">
           <button class="btn btn-ghost" data-quiz-prev ${state.quizIndex === 0 ? 'disabled style="opacity:.4;cursor:default;"' : ''}>← 이전 질문</button>
-          <button class="btn btn-ghost btn-sm" data-nav="home">홈으로 돌아가기</button>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <button class="btn btn-ghost btn-sm" data-nav="home">홈으로</button>
+            <button class="btn btn-primary" id="btn-quiz-next" ${selectedList.length === 0 ? 'disabled style="opacity:.45;cursor:not-allowed;"' : ''}>
+              ${isLast ? '결과 보기 →' : '다음 질문 →'}
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -415,42 +458,89 @@ function computeQuizResult() {
     scores[t.id] = 0;
   });
 
-  state.quizAnswers.forEach((optIdx, qIdx) => {
+  state.quizAnswers.forEach((entry, qIdx) => {
     const q = DIAGNOSTIC_QUESTIONS[qIdx];
-    const opt = q?.options[optIdx];
-    if (!opt) return;
-    Object.entries(opt.scores).forEach(([tid, val]) => {
-      scores[tid] = (scores[tid] || 0) + val;
+    if (!q) return;
+    const picks = Array.isArray(entry) ? entry : typeof entry === 'number' ? [entry] : [];
+    if (picks.length === 0) {
+      // Skipped ("다 비슷해서 고르기 어려워요") gently nudges foggy
+      scores.foggy = (scores.foggy || 0) + 1;
+      return;
+    }
+    picks.forEach((optIdx, rank) => {
+      const opt = q.options[optIdx];
+      if (!opt) return;
+      const weight = rank === 0 ? 1.0 : 0.55;
+      Object.entries(opt.scores).forEach(([tid, val]) => {
+        scores[tid] = (scores[tid] || 0) + val * weight;
+      });
     });
   });
 
   const sorted = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+  const totalScore = sorted.reduce((sum, [, v]) => sum + v, 0) || 1;
+  const topSpectrum = sorted
+    .filter(([, v]) => v > 0)
+    .slice(0, 3)
+    .map(([tid, v]) => ({
+      type: getType(tid),
+      pct: Math.max(10, Math.round((v / totalScore) * 100)),
+    }));
+
   const primary = getType(sorted[0][0]);
   const secondary = sorted[1] && sorted[1][1] > 0 ? getType(sorted[1][0]) : null;
-  state.quizResult = { primary, secondary };
+  state.quizResult = { primary, secondary, topSpectrum };
   state.quizCutIndex = 1;
 }
 
 function renderQuizResult() {
   const res = state.quizResult;
   if (!res) return renderQuiz();
-  const { primary, secondary } = res;
+  const { primary, secondary, topSpectrum = [] } = res;
+
+  const spectrumHtml =
+    topSpectrum.length > 1
+      ? `
+      <div class="spectrum-box">
+        <div style="font-size:13.5px;font-weight:700;color:var(--ink);">🎨 지금 함께 겹쳐 올라온 불안의 결</div>
+        <p style="margin:4px 0 0;font-size:13px;color:var(--ink-secondary);">
+          여러 불안이 함께 겹치는 게 자연스럽습니다. 한꺼번에 다 다루려 하면 또 숙제가 되니,
+          오늘은 <strong>가장 비중이 높은 1순위(${primary.shortName})</strong> 문부터 가볍게 열어볼까요?
+        </p>
+        <div class="spectrum-list">
+          ${topSpectrum
+            .map(
+              (item, idx) => `
+              <div class="spectrum-row">
+                <span style="font-weight:${idx === 0 ? '700' : '500'};">${item.type.icon} ${item.type.shortName}</span>
+                <div class="spectrum-track">
+                  <div class="spectrum-fill" style="width:${Math.min(100, item.pct)}%;background:${idx === 0 ? item.type.accent : '#9fb3a8'};"></div>
+                </div>
+                <span style="text-align:right;font-weight:700;color:var(--ink-secondary);">${item.pct}%</span>
+              </div>`
+            )
+            .join('')}
+        </div>
+      </div>`
+      : '';
 
   return `
     <div class="narrow-wrap">
       <div class="card">
-        <span class="eyebrow">진단 결과 · 지금 가장 에너지를 쓰는 불안 1개</span>
+        <span class="eyebrow">진단 결과 · 오늘 먼저 열어볼 불안 문 1개</span>
         <div class="result-banner" style="background:${primary.accentSoft};">
           <div style="display:flex;align-items:center;gap:14px;margin-bottom:10px;">
             <span style="font-size:34px;">${primary.icon}</span>
             <div>
-              <div class="type-code">${primary.code}</div>
+              <div class="type-code">${primary.code} · 오늘의 1순위</div>
               <h2 class="serif" style="font-size:24px;">${primary.name}</h2>
             </div>
           </div>
           <p class="type-tagline" style="font-size:16px;margin-bottom:8px;">${primary.tagline}</p>
           <p style="margin:0;color:var(--ink-secondary);font-size:14.8px;">${primary.summary}</p>
         </div>
+
+        ${spectrumHtml}
 
         <div class="callout sage">
           <strong>불안 → 안정 핵심 원리</strong><br/>
@@ -470,24 +560,15 @@ function renderQuizResult() {
           </div>
         </div>
 
-        ${
-          secondary
-            ? `<p style="font-size:13.8px;color:var(--ink-secondary);margin-top:14px;">
-                <strong>보조로 함께 올라올 수 있는 결:</strong> ${secondary.icon} ${secondary.name} —
-                "전부 한꺼번에 다루려는 것도 숙제"이므로, 오늘은 <strong>${primary.shortName}</strong> 하나만 먼저 살펴보는 것을 권합니다.
-              </p>`
-            : ''
-        }
-
         <div class="step-actions">
           <button class="btn btn-ghost" data-retake-quiz>↻ 다시 진단하기</button>
           <div style="display:flex;gap:10px;flex-wrap:wrap;">
             ${
               secondary
-                ? `<button class="btn btn-secondary btn-sm" data-start-type="${secondary.id}">${secondary.shortName} 다루기</button>`
+                ? `<button class="btn btn-secondary btn-sm" data-start-type="${secondary.id}">2순위(${secondary.shortName}) 다루기</button>`
                 : ''
             }
-            <button class="btn btn-primary" id="btn-start-from-quiz">이 유형으로 5단계 마음 다루기 →</button>
+            <button class="btn btn-primary" id="btn-start-from-quiz">1순위로 5단계 마음 다루기 →</button>
           </div>
         </div>
       </div>
@@ -1446,20 +1527,90 @@ function bindViewEvents() {
     el.addEventListener('click', () => navigate('library'));
   });
 
-  // Quiz options
+  // Quiz options (multi-select up to 2 with 1st/2nd priority)
+  const advanceQuiz = () => {
+    if (state.quizIndex < DIAGNOSTIC_QUESTIONS.length - 1) {
+      state.quizIndex += 1;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      render();
+    } else {
+      computeQuizResult();
+      navigate('quizResult');
+    }
+  };
+
   document.querySelectorAll('[data-quiz-option]').forEach((el) => {
     el.addEventListener('click', () => {
       const idx = Number(el.getAttribute('data-quiz-option'));
-      state.quizAnswers[state.quizIndex] = idx;
-      if (state.quizIndex < DIAGNOSTIC_QUESTIONS.length - 1) {
-        state.quizIndex += 1;
-        render();
+      const current = Array.isArray(state.quizAnswers[state.quizIndex])
+        ? [...state.quizAnswers[state.quizIndex]]
+        : [];
+      const pos = current.indexOf(idx);
+      if (pos >= 0) {
+        current.splice(pos, 1);
+      } else if (current.length < 2) {
+        current.push(idx);
       } else {
-        computeQuizResult();
-        navigate('quizResult');
+        showToast('최대 2개까지 고를 수 있어요. 기존 선택을 다시 누르면 해제됩니다.');
+        return;
+      }
+      state.quizAnswers[state.quizIndex] = current;
+
+      // Update option buttons & status in-place (no fade flash)
+      document.querySelectorAll('[data-quiz-option]').forEach((btn) => {
+        const bIdx = Number(btn.getAttribute('data-quiz-option'));
+        const r = current.indexOf(bIdx);
+        btn.classList.toggle('selected', r === 0);
+        btn.classList.toggle('selected-second', r === 1);
+        const badgeEl = btn.lastElementChild;
+        if (badgeEl) {
+          if (r === 0) {
+            badgeEl.outerHTML = '<span class="rank-pill">1순위</span>';
+          } else if (r === 1) {
+            badgeEl.outerHTML = '<span class="rank-pill second">2순위</span>';
+          } else {
+            badgeEl.outerHTML = '<span style="color:var(--ink-muted);font-size:13px;">선택</span>';
+          }
+        }
+      });
+
+      const statusEl = document.getElementById('quiz-status-text');
+      if (statusEl) {
+        statusEl.textContent =
+          current.length === 0
+            ? '최대 2개까지 고를 수 있어요. 1개만 골라도 바로 넘어갈 수 있습니다.'
+            : current.length === 1
+            ? '1순위 선택 완료! 하나 더 겹치는 게 있다면 2순위로 추가하거나, 바로 다음으로 넘어가세요.'
+            : '1·2순위 2개 선택 완료! 충분합니다. 다음 질문으로 넘어가 볼까요?';
+      }
+
+      const nextBtn = document.getElementById('btn-quiz-next');
+      if (nextBtn) {
+        const disabled = current.length === 0;
+        nextBtn.disabled = disabled;
+        nextBtn.style.opacity = disabled ? '.45' : '';
+        nextBtn.style.cursor = disabled ? 'not-allowed' : '';
       }
     });
   });
+
+  const quizNextBtn = document.getElementById('btn-quiz-next');
+  if (quizNextBtn) {
+    quizNextBtn.addEventListener('click', () => {
+      const current = state.quizAnswers[state.quizIndex];
+      if (!Array.isArray(current) || current.length === 0) return;
+      advanceQuiz();
+    });
+  }
+
+  const quizSkipBtn = document.getElementById('btn-quiz-skip');
+  if (quizSkipBtn) {
+    quizSkipBtn.addEventListener('click', () => {
+      state.quizAnswers[state.quizIndex] = [];
+      showToast('고르기 어려우면 건너뛰어도 괜찮아요.');
+      advanceQuiz();
+    });
+  }
 
   const prevBtn = document.querySelector('[data-quiz-prev]');
   if (prevBtn) {

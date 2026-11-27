@@ -339,8 +339,8 @@ export const DIAGNOSTIC_QUESTIONS = [
   {
     id: 'q1',
     stepLabel: '질문 1 / 5',
-    question: '요즘 마음이 불안해질 때, 머릿속에서 가장 자주 자동 재생되는 말은 무엇인가요?',
-    hint: '정답은 없습니다. 지금 가장 귀에 익은 문장 하나를 골라주세요.',
+    question: '최근 마음에 걸린 장면 하나를 떠올릴 때, 머릿속에 가장 먼저 자동 재생된 말은?',
+    hint: '다 해당해 보여도 괜찮아요. 지금 제일 먼저 눈이 간 1~2개만 골라주세요. (먼저 고른 항목이 1순위)',
     options: [
       { label: '"내가 이걸 해도 되나? 부족한 게 들통나면 어떡하지?"', scores: { impostor: 3, failure: 1 } },
       { label: '"남들은 다 잘하는 것 같은데 나만 뒤처지고 있나?"', scores: { comparison: 3, impostor: 1 } },
@@ -354,8 +354,8 @@ export const DIAGNOSTIC_QUESTIONS = [
   {
     id: 'q2',
     stepLabel: '질문 2 / 5',
-    question: '불안이 올라온 직후, 나는 주로 어떤 행동을 자동으로 하게 되나요?',
-    hint: '잘못된 행동이 아니라, 그동안 나를 지키려 했던 익숙한 패턴을 살펴보는 질문입니다.',
+    question: '그 불안이 올라온 직후, 나는 주로 어떤 행동을 자동으로 하게 되나요?',
+    hint: '잘못된 행동이 아니라 나를 지키려던 익숙한 패턴입니다. 1~2개 선택해 주세요.',
     options: [
       { label: '검색·비교·분석·계획표를 끝없이 파고들며 정보를 모은다', scores: { overthinking: 3, money_control: 1 } },
       { label: '휴대폰·메신저를 계속 확인하거나 상대의 표정·말투를 곱씹는다', scores: { attachment: 3, failure: 1 } },
@@ -368,8 +368,8 @@ export const DIAGNOSTIC_QUESTIONS = [
   {
     id: 'q3',
     stepLabel: '질문 3 / 5',
-    question: '그 불안은 주로 어떤 장면에서 가장 크게 흔들리나요?',
-    hint: '최근 일주일 안에 스쳐 지나간 장면을 떠올려 보세요.',
+    question: '최근 일주일 중, 마음이 가장 크게 흔들렸던 순간은 언제였나요?',
+    hint: '평소 전체가 아니라 "최근 가장 선명한 장면" 기준으로 1~2개 골라보세요.',
     options: [
       { label: '새로운 역할을 맡거나 내 결과물을 사람들에게 내놓아야 할 때', scores: { impostor: 2, failure: 2 } },
       { label: '누군가의 반응이 늦거나, 거절·갈등이 생길 것 같을 때', scores: { attachment: 3, failure: 1 } },
@@ -382,8 +382,8 @@ export const DIAGNOSTIC_QUESTIONS = [
   {
     id: 'q4',
     stepLabel: '질문 4 / 5',
-    question: '불안 바로 직전에 내가 속으로 눌러두었을 것 같은 감각이 있다면?',
-    hint: '잘 모르겠다면 마지막 보기를 골라도 괜찮습니다.',
+    question: '그 불안 바로 직전에 내가 속으로 눌러두었을 것 같은 감각이 있다면?',
+    hint: '1~2개 고르거나, 아직 모르겠다면 마지막 보기나 건너뛰기를 눌러도 괜찮습니다.',
     options: [
       { label: '"사실 아직 잘 모르겠고, 도움이 필요하다"', scores: { impostor: 2, money_control: 2 } },
       { label: '"사실 이건 내가 원하는 속도나 방식이 아니라서 싫다"', scores: { comparison: 3, foggy: 1 } },
@@ -396,8 +396,8 @@ export const DIAGNOSTIC_QUESTIONS = [
   {
     id: 'q5',
     stepLabel: '질문 5 / 5',
-    question: '지금 이 불안이 조금 가라앉는다면, 가장 먼저 얻고 싶은 감각은 무엇인가요?',
-    hint: '불안을 0%로 없애는 것보다, 오늘 회복하고 싶은 작은 감각을 골라주세요.',
+    question: '오늘 이 불안이 조금 가라앉는다면, 가장 먼저 얻고 싶은 감각은 무엇인가요?',
+    hint: '불안 0%가 아니라, 오늘 회복하고 싶은 작은 감각 1~2개를 골라주세요.',
     options: [
       { label: '완벽하지 않아도 일단 작게 시작해볼 수 있다는 안도감', scores: { impostor: 2, failure: 2 } },
       { label: '남의 기준이 아니라 내 리듬대로 가도 된다는 여유', scores: { comparison: 3 } },
