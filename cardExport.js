@@ -83,12 +83,12 @@ export function downloadPrescriptionPng(entry, type) {
   let y = pad + 64;
 
   // Eyebrow pill
-  drawRoundedRect(ctx, innerX, y, 260, 40, 20);
+  drawRoundedRect(ctx, innerX, y, 250, 40, 20);
   ctx.fillStyle = '#e8f0eb';
   ctx.fill();
   ctx.fillStyle = '#486b5a';
   ctx.font = `700 18px ${sans}`;
-  ctx.fillText('💊 오늘의 불안 해열 처방전', innerX + 20, y + 26);
+  ctx.fillText('💊 오늘의 마음 안정 카드', innerX + 20, y + 26);
 
   // Temp badge on top right
   const tempText = `불안 온도  ${entry.tempBefore} → ${entry.tempAfter} / 10`;
@@ -196,19 +196,19 @@ export function downloadPrescriptionPng(entry, type) {
   y += rowH + 20;
 
   drawBlock(
-    '✂️ 루프 끊기 & 지금 당장 안 해도 되는 것',
+    '✂️ 오늘 당장 안 해도 되는 것',
     entry.letGo || type.letGoExamples[0],
     { bg: '#faf7f2', border: '#e6dfd3', accent: '#c2714f', maxLines: 2 }
   );
 
   drawBlock(
-    '🟢 24시간 안 10분 작은 선택',
-    entry.experiment || '작은 외부 행동 하나 선택하기',
+    '🟢 24시간 안에 해볼 10분 작은 선택',
+    entry.experiment || '가벼운 행동 하나 선택하기',
     { bg: '#f4f8f5', border: 'rgba(72, 107, 90, 0.35)', accent: '#355244', maxLines: 3 }
   );
 
   if (entry.supportLine) {
-    drawBlock('🤝 혼자 버티지 않을 의존 포인트', entry.supportLine, { maxLines: 2 });
+    drawBlock('🤝 혼자 버티지 않을 도움 · 선 긋기', entry.supportLine, { maxLines: 2 });
   }
 
   // Highlight quote card at bottom
@@ -228,7 +228,7 @@ export function downloadPrescriptionPng(entry, type) {
   ctx.fillStyle = '#486b5a';
   ctx.font = `700 17px ${sans}`;
   ctx.textAlign = 'center';
-  ctx.fillText('✨ 오늘의 해열 문장 (새 내면의 말)', W / 2, quoteY + 38);
+  ctx.fillText('✨ 오늘 나를 지켜줄 한 문장', W / 2, quoteY + 38);
 
   ctx.fillStyle = '#263e32';
   ctx.font = `600 27px ${serif}`;
@@ -244,7 +244,7 @@ export function downloadPrescriptionPng(entry, type) {
 
   const link = document.createElement('a');
   const safeDate = new Date(entry.createdAt || Date.now()).toISOString().slice(0, 10);
-  link.download = `불안해열처방전_${type.shortName}_${safeDate}.png`;
+  link.download = `마음안정카드_${type.shortName}_${safeDate}.png`;
   link.href = canvas.toDataURL('image/png');
   link.click();
   return true;

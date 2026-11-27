@@ -268,10 +268,10 @@ function renderInteractiveLoop(type, cutIndex, scope = 'ws') {
 
   return `
     <div class="loop-box" id="loop-box-${scope}">
-      <span class="loop-label">${type.icon} 자동 재생 루프 — 내가 가장 자주 걸리는 고리를 눌러 ✂️ 끊어보세요</span>
+      <span class="loop-label">${type.icon} 걱정이 반복되는 흐름 — 내가 자주 걸리는 단계를 눌러 ✂️ 멈출 곳을 골라보세요</span>
       <div class="loop-chain">${chainHtml}</div>
       <div class="cut-point-banner">
-        ✂️ <strong>선택한 끊기 지점:</strong> 「${type.autoLoop[safeCut]}」 직후에 멈추기 · ${type.cutPoint}
+        ✂️ <strong>내가 고른 멈춤 지점:</strong> 「${type.autoLoop[safeCut]}」 직후에 멈추기 · ${type.cutPoint}
       </div>
     </div>
   `;
@@ -302,7 +302,7 @@ function renderHome() {
       ? `
       <div class="draft-banner" style="border-color:rgba(194,113,79,0.32);background:linear-gradient(135deg,#fffaf5 0%,#faf7f2 100%);">
         <div class="draft-banner-text">
-          <strong>🛑 1→100 브레이크 작동 중 (${activeParked.length}건)</strong>
+          <strong>🛑 극단 결정 브레이크 작동 중 (${activeParked.length}건)</strong>
           <span>"${escapeHtml(activeParked[0].decision)}" · ${formatRemainingTime(activeParked[0].unlockAt).label}</span>
         </div>
         <button class="btn btn-secondary btn-sm" data-go-grounding>브레이크 확인하기 →</button>
@@ -343,21 +343,21 @@ function renderHome() {
 
     <section class="hero">
       <div>
-        <span class="eyebrow">🧭 불안에서 자기 삶으로 · 마음 작업실</span>
+        <span class="eyebrow">🧭 불안에서 안정으로 · 마음 작업실</span>
         <h1>불안이 사라지지 않아도<br/>괜찮습니다.</h1>
         <p>
           불안을 억지로 없애려 할수록 마음은 더 지칩니다.
-          인생 전체를 고치려 하지 말고, <strong>오늘 마음에 걸린 불안 딱 하나</strong>만 골라
-          안개에서 장면으로 내려놓아 볼까요?
+          인생 전체를 고치려 하지 말고, <strong>최근 마음에 걸린 불안 딱 하나</strong>만 골라
+          차분히 정리해 볼까요?
         </p>
         <div class="hero-actions">
-          <button class="btn btn-primary" data-go-quiz>✨ 5문항으로 내 불안 유형 찾기</button>
-          <button class="btn btn-secondary" data-go-grounding>🌿 호흡 · 1→100 브레이크</button>
+          <button class="btn btn-primary" data-go-quiz>✨ 5가지 질문으로 내 불안 살펴보기</button>
+          <button class="btn btn-secondary" data-go-grounding>🌿 지금 바로 진정 · 결정 브레이크</button>
         </div>
       </div>
 
       <aside class="hero-side">
-        <div class="hero-side-title">불안 → 안정 공통 전환 지도</div>
+        <div class="hero-side-title">불안에서 안정으로 가는 6단계</div>
         <div class="flow-mini">${flowHtml}</div>
       </aside>
     </section>
@@ -366,9 +366,9 @@ function renderHome() {
       <div class="section-head">
         <div>
           <h2>지금 내 마음과 가장 닮은 불안은 어떤 모습인가요?</h2>
-          <p>유형을 하나 고르면, 그 불안의 작동 원리에 맞춘 5단계 전환 워크숍이 시작됩니다.</p>
+          <p>가까운 모습 하나를 고르면, 그 불안을 차분히 풀어보는 5단계 정리가 시작됩니다.</p>
         </div>
-        <button class="btn btn-ghost btn-sm" data-go-library>원리 먼저 읽어보기 →</button>
+        <button class="btn btn-ghost btn-sm" data-go-library>마음 원리 먼저 읽기 →</button>
       </div>
       <div class="type-grid">${cardsHtml}</div>
     </section>
@@ -551,11 +551,11 @@ function renderQuizResult() {
 
         <div class="duality-grid">
           <div class="duality-box">
-            <h4>🔄 습관적 불안 (오래된 자동 반응)</h4>
+            <h4>🔄 익숙해진 자동 걱정</h4>
             <p>${primary.habitualSide}</p>
           </div>
           <div class="duality-box">
-            <h4>✨ 재능으로서의 불안 (숨은 신호)</h4>
+            <h4>✨ 내가 소중히 여기는 신호</h4>
             <p>${primary.talentSignal}</p>
           </div>
         </div>
@@ -580,11 +580,11 @@ function renderWorkshop() {
   const w = state.workshop;
   const type = getType(w.typeId);
   const steps = [
-    { num: 1, title: '불안 포착', sub: '안개→장면' },
-    { num: 2, title: '사실 분별', sub: '사실·예상·현실' },
-    { num: 3, title: '감각 회복', sub: '지운 감각·호흡' },
-    { num: 4, title: '작은 선택', sub: '10분 실험' },
-    { num: 5, title: '안정 처방전', sub: '루프 해체 카드' },
+    { num: 1, title: '장면 꺼내기', sub: '불안 포착' },
+    { num: 2, title: '사실 나누기', sub: '사실·추측·현실' },
+    { num: 3, title: '마음 돌보기', sub: '눌러둔 감정·호흡' },
+    { num: 4, title: '작은 선택', sub: '10분 행동' },
+    { num: 5, title: '마음 안정 카드', sub: '정리 완성' },
   ];
 
   const stepperHtml = steps
@@ -684,7 +684,7 @@ function renderWsStep1(w, type) {
 function renderWsStep2(w, type) {
   return `
     <div class="card">
-      <span class="eyebrow">STEP 2 · 사실 분별 (불안 해열제)</span>
+      <span class="eyebrow">STEP 2 · 사실과 추측 나누기</span>
       <h2 class="serif" style="font-size:22px;margin-bottom:8px;">불안이 있다는 사실과, 불안이 말하는 내용이 사실인 것은 다릅니다.</h2>
       <p style="color:var(--ink-secondary);font-size:14.5px;margin-top:0;">
         억지로 긍정적으로 생각할 필요는 없습니다. 지금 확실히 아는 것과 아직 모르는 것을 나란히 놓아봅니다.
@@ -731,7 +731,7 @@ function renderWsStep2(w, type) {
 
       <div class="step-actions">
         <button class="btn btn-ghost" data-ws-step="1">← 이전 단계</button>
-        <button class="btn btn-primary" data-ws-next="3">다음: 지운 감각과 신경계 돌보기 →</button>
+        <button class="btn btn-primary" data-ws-next="3">다음: 눌러둔 마음과 숨 돌보기 →</button>
       </div>
     </div>
   `;
@@ -740,15 +740,15 @@ function renderWsStep2(w, type) {
 function renderWsStep3(w, type) {
   return `
     <div class="card">
-      <span class="eyebrow">STEP 3 · 자기감각 회복 & 신경계 안정</span>
-      <h2 class="serif" style="font-size:22px;margin-bottom:8px;">이 불안 바로 전에, 내가 지워버린 감각이 있었나요?</h2>
+      <span class="eyebrow">STEP 3 · 눌러둔 마음 만나기 & 숨 고르기</span>
+      <h2 class="serif" style="font-size:22px;margin-bottom:8px;">이 불안 바로 전에, 내가 꾹 눌러둔 마음이 있었나요?</h2>
       <p style="color:var(--ink-secondary);font-size:14.5px;margin-top:0;">
-        불안은 때로 "이 정도는 참아야지", "좋은 사람이면 이해해야지" 하며 밀어둔 첫 감각의 뒤늦은 흔적일 수 있습니다.
-        떠오르지 않으면 빈칸으로 두어도 괜찮습니다.
+        불안은 때로 "이 정도는 참아야지", "좋은 사람이면 이해해야지" 하며 밀어둔 진짜 감정의 뒤늦은 신호일 수 있습니다.
+        떠오르지 않으면 비워두어도 괜찮습니다.
       </p>
 
       <div class="field" style="margin-top:20px;">
-        <label>불안 아래 숨어 있었을 것 같은 감각을 골라보세요</label>
+        <label>불안 아래 숨어 있었을 것 같은 마음을 골라보세요</label>
         <div class="chip-group">
           ${ERASED_SENSES.map(
             (s) => `<button type="button" class="chip ${w.erasedSenses.includes(s) ? 'active' : ''}" data-toggle-sense="${escapeHtml(s)}">${s}</button>`
@@ -757,8 +757,8 @@ function renderWsStep3(w, type) {
       </div>
 
       <div class="callout sage">
-        <strong>폴리바갈 신경계 원리</strong> — 불안은 의지가 약해서가 아니라 신경계 배선의 자동 반응입니다.
-        원한다면 아래 4-2-6 호흡을 1~2회만 해보세요. <em>(호흡이 답답하거나 안 맞으면 바로 건너뛰어도 전혀 괜찮습니다!)</em>
+        <strong>잠시 숨 고르기</strong> — 불안은 마음이 약해서가 아니라, 몸이 위험에 대비하느라 자동으로 긴장하는 반응입니다.
+        원한다면 아래 천천히 내쉬는 호흡을 1~2번만 해보세요. <em>(호흡이 답답하거나 안 맞으면 바로 건너뛰어도 전혀 괜찮습니다!)</em>
       </div>
 
       ${renderBreathingWidget(true)}
@@ -774,10 +774,10 @@ function renderWsStep3(w, type) {
 function renderWsStep4(w, type) {
   return `
     <div class="card">
-      <span class="eyebrow">STEP 4 · 자기선택 실험 (곡 교체)</span>
+      <span class="eyebrow">STEP 4 · 작은 선택 (흐름 바꾸기)</span>
       <h2 class="serif" style="font-size:22px;margin-bottom:8px;">불안이 있어도, 다음 한 걸음은 내가 고를 수 있습니다.</h2>
       <p style="color:var(--ink-secondary);font-size:14.5px;margin-top:0;">
-        완벽한 해결책이 아니라, 지금의 나를 덜 몰아붙이면서 필요한 것을 돌보는 <strong>10분짜리 작은 선택</strong> 하나만 골라봅니다.
+        완벽한 해결책이 아니라, 지금의 나를 덜 몰아붙이면서 필요한 것을 챙기는 <strong>10분짜리 가벼운 선택</strong> 하나만 골라봅니다.
       </p>
 
       <div class="field" style="margin-top:20px;">
@@ -790,7 +790,7 @@ function renderWsStep4(w, type) {
       </div>
 
       <div class="field">
-        <label for="ws-letgo">2. 지금 당장 하지 않아도 되는 것 1가지 내려놓기</label>
+        <label for="ws-letgo">2. 오늘 당장 하지 않아도 되는 것 1가지 내려놓기</label>
         <div class="chip-group" style="margin-bottom:10px;">
           ${type.letGoExamples
             .map((ex) => `<button type="button" class="chip-suggestion" data-fill-letgo="${escapeHtml(ex)}">${escapeHtml(ex)}</button>`)
@@ -800,7 +800,7 @@ function renderWsStep4(w, type) {
       </div>
 
       <div class="field">
-        <label for="ws-exp">3. 24시간 안에 해볼 10분 작은 선택 (생각 → 외부 행동)</label>
+        <label for="ws-exp">3. 24시간 안에 해볼 10분 작은 선택 (생각에서 행동으로)</label>
         <div class="chip-group" style="margin-bottom:10px;">
           ${type.experiments
             .map((ex) => `<button type="button" class="chip-suggestion" data-fill-exp="${escapeHtml(ex)}">${escapeHtml(ex)}</button>`)
@@ -810,13 +810,13 @@ function renderWsStep4(w, type) {
       </div>
 
       <div class="field">
-        <label for="ws-support">4. 혼자 버티지 않을 의존 포인트 (도움 요청 · 확인 한 마디 · 경계)</label>
-        <p class="field-help">혼자 밀어붙이기 어려워질 때 누구에게 어떤 가벼운 말을 건네거나 잠시 멈출까요?</p>
+        <label for="ws-support">4. 혼자 버티지 않을 도움 창구 · 선 긋기</label>
+        <p class="field-help">혼자 밀어붙이기 버거워질 때 누구에게 가볍게 물어보거나, 어디서 잠시 멈출까요?</p>
         <input id="ws-support" class="input" data-ws-autosave type="text" value="${escapeHtml(w.supportLine)}" placeholder="예: '우선순위를 같이 정해주실 수 있을까요?'라고 물어보기 / 친한 친구에게 5분 말하기" />
       </div>
 
       <div class="field">
-        <label for="ws-calm">5. 기존 내면의 말을 교체할 오늘의 해열 문장</label>
+        <label for="ws-calm">5. 불안한 말 대신 오늘 나를 지켜줄 한 문장</label>
         <div class="chip-group" style="margin-bottom:10px;">
           ${type.calmingSentences
             .map((s) => `<button type="button" class="chip-suggestion" data-fill-calm="${escapeHtml(s)}">"${escapeHtml(s)}"</button>`)
@@ -827,7 +827,7 @@ function renderWsStep4(w, type) {
 
       <div class="step-actions">
         <button class="btn btn-ghost" data-ws-step="3">← 이전 단계</button>
-        <button class="btn btn-primary" data-ws-next="5">오늘의 안정 처방전 완성하기 →</button>
+        <button class="btn btn-primary" data-ws-next="5">오늘의 마음 안정 카드 완성하기 →</button>
       </div>
     </div>
   `;
@@ -846,19 +846,19 @@ function renderWsStep5(w, type) {
     <div class="prescription-paper">
       <div class="prescription-head">
         <div>
-          <span class="eyebrow" style="margin-bottom:8px;">💊 오늘의 불안 해열 처방전</span>
+          <span class="eyebrow" style="margin-bottom:8px;">💊 오늘의 마음 안정 카드</span>
           <h2 class="serif" style="font-size:24px;">${type.icon} ${type.name}</h2>
           <div style="font-size:13px;color:var(--ink-muted);margin-top:4px;">${todayStr} · 장면 마음 작업실</div>
         </div>
-        <span class="stamp">안개 → 장면 완료</span>
+        <span class="stamp">장면 정리 완료</span>
       </div>
 
       <div class="loop-box" style="margin-top:0;">
-        <span class="loop-label">✂️ 루프 해체 요약</span>
+        <span class="loop-label">✂️ 걱정 흐름 멈추기 요약</span>
         <div style="font-size:14px;display:grid;gap:8px;">
-          <div><strong>기존 자동 재생:</strong> ${escapeHtml(w.innerVoice || type.tagline)}</div>
-          <div><strong>✂️ 내가 고른 끊기 지점:</strong> 「${cutNodeLabel}」 직후 · ${type.cutPoint}</div>
-          <div style="color:var(--sage-dark);"><strong>🟢 오늘의 새 선택:</strong> ${escapeHtml(w.experiment || '작은 행동 하나 선택하기')}</div>
+          <div><strong>반복되던 말:</strong> ${escapeHtml(w.innerVoice || type.tagline)}</div>
+          <div><strong>✂️ 내가 고른 멈춤 지점:</strong> 「${cutNodeLabel}」 직후 · ${type.cutPoint}</div>
+          <div style="color:var(--sage-dark);"><strong>🟢 오늘의 작은 선택:</strong> ${escapeHtml(w.experiment || '가벼운 행동 하나 선택하기')}</div>
         </div>
       </div>
 
@@ -868,35 +868,35 @@ function renderWsStep5(w, type) {
           <p>${escapeHtml(w.scene || '작성 생략')}</p>
         </div>
         <div class="rx-block">
-          <h4>🫀 몸의 신호 & 지운 감각</h4>
-          <p>${escapeHtml([...(w.bodySignals || []), ...(w.erasedSenses || [])].join(', ') || '아직 모르겠음 (빈칸 허용)')}</p>
+          <h4>🫀 몸의 신호 & 눌러둔 마음</h4>
+          <p>${escapeHtml([...(w.bodySignals || []), ...(w.erasedSenses || [])].join(', ') || '아직 잘 모르겠음 (비워둠)')}</p>
         </div>
         <div class="rx-block">
           <h4>✅ 확인된 사실</h4>
           <p>${escapeHtml(w.facts || '작성 생략')}</p>
         </div>
         <div class="rx-block">
-          <h4>💭 아직 모르는 예상</h4>
+          <h4>💭 아직 모르는 추측</h4>
           <p>${escapeHtml(w.guesses || '작성 생략')}</p>
         </div>
         <div class="rx-block">
-          <h4>🌿 지금 당장 안 해도 되는 것</h4>
+          <h4>🌿 오늘 당장 안 해도 되는 것</h4>
           <p>${escapeHtml(w.letGo || type.letGoExamples[0])}</p>
         </div>
         <div class="rx-block">
-          <h4>🤝 혼자 버티지 않을 의존 포인트</h4>
-          <p>${escapeHtml(w.supportLine || '힘들어지면 잠시 멈추고 신뢰할 사람에게 말하기')}</p>
+          <h4>🤝 혼자 버티지 않을 도움 · 선 긋기</h4>
+          <p>${escapeHtml(w.supportLine || '버거워지면 잠시 멈추고 편한 사람에게 말하기')}</p>
         </div>
       </div>
 
       ${
         w.hasRealityIssue
-          ? `<div class="callout"><strong>⚠️ 분리해둔 현실 조건:</strong> ${escapeHtml(w.realityNote || '실제 현실 조정이 필요한 영역 — 내 마음 탓으로 돌리지 않기')}</div>`
+          ? `<div class="callout"><strong>⚠️ 따로 챙길 현실 문제:</strong> ${escapeHtml(w.realityNote || '실제 현실 조정이 필요한 부분 — 내 마음 탓으로 돌리지 않기')}</div>`
           : ''
       }
 
       <div class="rx-highlight">
-        <span class="rx-highlight-label">✨ 오늘의 해열 문장 (새 내면의 말)</span>
+        <span class="rx-highlight-label">✨ 오늘 나를 지켜줄 한 문장</span>
         <p class="rx-highlight-quote">“${escapeHtml(w.calmingSentence || type.calmingSentences[0])}”</p>
       </div>
 
@@ -912,8 +912,8 @@ function renderWsStep5(w, type) {
       <div class="step-actions no-print">
         <button class="btn btn-ghost" data-ws-step="4">← 수정하기</button>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button class="btn btn-secondary btn-sm" id="btn-download-png">🖼️ 카드로 저장(PNG)</button>
-          <button class="btn btn-secondary btn-sm" id="btn-copy-md">📋 노션 마크다운 복사</button>
+          <button class="btn btn-secondary btn-sm" id="btn-download-png">🖼️ 이미지로 저장</button>
+          <button class="btn btn-secondary btn-sm" id="btn-copy-md">📋 메모·노션용 복사</button>
           <button class="btn btn-secondary btn-sm" id="btn-print-rx">🖨️ 인쇄 / PDF</button>
           <button class="btn btn-primary" id="btn-save-journal">
             ${w.savedId ? '✓ 기록장에 업데이트' : '💾 마음 기록장에 저장'}
@@ -938,7 +938,7 @@ function renderBreathingWidget(compact = false) {
 
   return `
     <div class="breath-card" style="${compact ? 'padding:20px;' : ''}">
-      <div style="font-size:13px;font-weight:700;color:var(--sage);">배쪽 미주신경 전환 호흡 (4초 들숨 · 2초 멈춤 · 6초 날숨)</div>
+      <div style="font-size:13px;font-weight:700;color:var(--sage);">몸을 안심시키는 천천히 내쉬기 호흡 (4초 들숨 · 2초 멈춤 · 6초 날숨)</div>
       <div class="breath-stage">
         <div class="breath-circle ${b.phase}" id="breath-circle">
           <span class="breath-phase-text" id="breath-phase-text">${phaseLabel}</span>
@@ -990,9 +990,9 @@ function renderGrounding() {
   return `
     <div class="section-head">
       <div>
-        <span class="eyebrow">🌿 지금 당장 진정 · 생각에서 몸으로</span>
-        <h2>생각이 멈추지 않을 때는, 분석보다 몸과 브레이크가 먼저입니다.</h2>
-        <p>불안할 때 분비되는 노르아드레날린은 "더 생각하라"가 아니라 "움직이라"는 신호입니다.</p>
+        <span class="eyebrow">🌿 지금 바로 진정 · 생각에서 몸으로</span>
+        <h2>생각이 멈추지 않을 때는, 고민보다 몸과 브레이크가 먼저입니다.</h2>
+        <p>불안할 때 몸에 쌓이는 긴장은 "더 생각하라"가 아니라 "잠깐 움직이라"는 신호입니다.</p>
       </div>
     </div>
 
@@ -1001,8 +1001,8 @@ function renderGrounding() {
 
       <div class="action-roulette">
         <div>
-          <span class="eyebrow" style="margin-bottom:8px;">⚡ 5분 외부 행동 전환</span>
-          <h3 class="serif" style="font-size:20px;">가만히 있으면 커지고, 움직이면 작아집니다</h3>
+          <span class="eyebrow" style="margin-bottom:8px;">⚡ 5분 가벼운 움직임</span>
+          <h3 class="serif" style="font-size:20px;">가만히 고민하면 커지고, 움직이면 작아집니다</h3>
           <div class="roulette-card">
             <span class="roulette-duration">${act.duration}</span>
             <h3>${act.title}</h3>
@@ -1010,22 +1010,22 @@ function renderGrounding() {
           </div>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button class="btn btn-primary btn-sm" id="btn-next-action">🎲 다른 작은 행동 뽑기</button>
-          <button class="btn btn-secondary btn-sm" data-start-type="overthinking">생각과잉 워크숍으로 →</button>
+          <button class="btn btn-primary btn-sm" id="btn-next-action">🎲 다른 가벼운 행동 뽑기</button>
+          <button class="btn btn-secondary btn-sm" data-start-type="overthinking">생각과잉 정리하러 가기 →</button>
         </div>
       </div>
     </div>
 
     <section class="brake-card">
-      <span class="eyebrow" style="background:var(--terracotta-soft);color:var(--terracotta);">🛑 1→100 브레이크 · 결정 속도 지연 장치</span>
-      <h3 class="serif" style="font-size:22px;margin-bottom:8px;">문제는 감정이 아니라, 감정이 올라올 때 ‘결정’까지 같이 올라오는 속도입니다.</h3>
+      <span class="eyebrow" style="background:var(--terracotta-soft);color:var(--terracotta);">🛑 극단 결정 브레이크 · 결론 하루 미루기</span>
+      <h3 class="serif" style="font-size:22px;margin-bottom:8px;">문제는 감정이 아니라, 감정이 올라올 때 ‘결론’까지 한꺼번에 튀는 속도입니다.</h3>
       <p style="font-size:14.5px;color:var(--ink-secondary);margin-top:0;">
-        작은 신호(1)가 공격·처벌 예고(100)로 튀어 <strong>손절·포기·전면중단(0/100)</strong>을 내리고 싶을 때,
-        결정에 <strong>시간</strong>을 끼워 넣고 <strong>중간값(30~60)</strong>을 골라둡니다.
+        작은 불편함(1)이 순식간에 <strong>"다 그만두자 / 연락 끊자"(100)</strong>로 커질 때,
+        감정을 억누르는 대신 <strong>결론만 잠시 미뤄두고</strong> 가벼운 <strong>중간 선택</strong>을 골라둡니다.
       </p>
 
       <div class="field" style="margin-top:18px;">
-        <label for="brake-decision">1. 지금 당장 내리고 싶은 0/100 극단 결정은 무엇인가요?</label>
+        <label for="brake-decision">1. 지금 당장 내리고 싶은 극단적인 결론은 무엇인가요?</label>
         <div class="chip-group" style="margin-bottom:10px;">
           ${BRAKE_DECISION_PRESETS.map(
             (p) => `<button type="button" class="chip-suggestion" data-fill-brake="${escapeHtml(p)}">"${escapeHtml(p)}"</button>`
@@ -1035,11 +1035,11 @@ function renderGrounding() {
       </div>
 
       <div class="field">
-        <label>2. 이 결론을 얼마나 유예할까요? (지금은 결론 금지 시간)</label>
+        <label>2. 이 결론을 얼마나 미뤄둘까요? (지금은 결정 쉬어가는 시간)</label>
         <div class="chip-group">
           ${[
             { h: 3, label: '3시간 뒤 다시 보기' },
-            { h: 12, label: '12시간 뒤 (반나절 쿨다운)' },
+            { h: 12, label: '12시간 뒤 (반나절 쉬기)' },
             { h: 24, label: '24시간 뒤 (내일 같은 시각)' },
           ]
             .map(
@@ -1051,7 +1051,7 @@ function renderGrounding() {
       </div>
 
       <div class="field" style="margin-bottom:16px;">
-        <label>3. 0과 100 대신, 쿨다운 동안 취할 중간값 행동 하나를 골라보세요</label>
+        <label>3. "다 하거나 다 엎기" 대신, 그사이에 해둘 가벼운 중간 선택 하나를 골라보세요</label>
         <div class="brake-midway-grid">
           ${BRAKE_MIDWAY_ACTIONS.map(
             (m, idx) => `
@@ -1065,27 +1065,27 @@ function renderGrounding() {
       </div>
 
       <div style="display:flex;justify-content:flex-end;">
-        <button type="button" class="btn btn-primary" id="btn-park-decision">🛑 결론 유예하고 중간값 선택하기</button>
+        <button type="button" class="btn btn-primary" id="btn-park-decision">🛑 결론 미뤄두고 중간 선택하기</button>
       </div>
 
       ${parkedHtml}
     </section>
 
     <div class="card" style="margin-top:24px;">
-      <span class="eyebrow">🧠 분석 후킹 멈춤 체크</span>
-      <h3 class="serif" style="font-size:20px;margin-bottom:8px;">지금 더 검색하거나 분석하고 싶은 이유는 무엇인가요?</h3>
+      <span class="eyebrow">🧠 검색·고민 멈춤 체크</span>
+      <h3 class="serif" style="font-size:20px;margin-bottom:8px;">지금 더 검색하거나 고민하고 싶은 이유는 무엇인가요?</h3>
       <p style="font-size:14.5px;color:var(--ink-secondary);margin-top:0;">
-        "더 많이 알면 안전해질 것"이라는 믿음으로 분석에 몰입하면, 분석이 끝나도 새로운 불안이 생깁니다.
+        "더 많이 알면 안심될 거야" 하며 계속 찾아볼수록, 찾고 나서도 또 다른 걱정이 생깁니다.
       </p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
-        <button class="chip ${state.analysisCheck === 'curious' ? 'active' : ''}" data-analysis-check="curious">진짜 호기심이 생겨서 궁금해요</button>
+        <button class="chip ${state.analysisCheck === 'curious' ? 'active' : ''}" data-analysis-check="curious">진짜 궁금해서 알아보는 중이에요</button>
         <button class="chip ${state.analysisCheck === 'anxious' ? 'active' : ''}" data-analysis-check="anxious">솔직히, 불안해서 안심하고 싶어요</button>
       </div>
       ${
         state.analysisCheck === 'curious'
-          ? `<div class="callout sage" style="margin-top:16px;">좋아요! 그렇다면 <strong>"지금 필요한 최소 정보 1개"</strong>만 정해두고, 찾은 뒤에는 바로 작은 실행으로 넘어가 보세요.</div>`
+          ? `<div class="callout sage" style="margin-top:16px;">좋아요! 그렇다면 <strong>"지금 꼭 필요한 정보 1개"</strong>만 정해두고, 찾은 뒤에는 바로 가벼운 행동으로 넘어가 보세요.</div>`
           : state.analysisCheck === 'anxious'
-          ? `<div class="callout" style="margin-top:16px;">솔직하게 알아차린 것만으로 이미 루프가 멈췄어요. 지금은 검색창을 15분만 닫고, 위의 <strong>호흡이나 1분 행동</strong>부터 해본 뒤 <button class="btn btn-ghost btn-sm" style="padding:2px 8px;text-decoration:underline;" data-start-type="foggy">안개→장면 6줄 정리</button>로 넘어가 보세요.</div>`
+          ? `<div class="callout" style="margin-top:16px;">솔직하게 알아차린 것만으로 이미 절반은 멈췄어요. 지금은 검색창을 15분만 닫고, 위의 <strong>호흡이나 1분 행동</strong>부터 해본 뒤 <button class="btn btn-ghost btn-sm" style="padding:2px 8px;text-decoration:underline;" data-start-type="foggy">막연한 불안 장면 정리</button>로 넘어가 보세요.</div>`
           : ''
       }
     </div>
@@ -1104,7 +1104,7 @@ function renderLibraryCards(query) {
   );
 
   if (filtered.length === 0) {
-    return `<div class="empty-state" style="grid-column:1 / -1;padding:40px 20px;">검색어와 일치하는 원리가 없어요. 다른 키워드로 찾아보세요.</div>`;
+    return `<div class="empty-state" style="grid-column:1 / -1;padding:40px 20px;">검색어와 맞는 내용이 없어요. 다른 단어로 찾아보세요.</div>`;
   }
 
   return filtered
@@ -1115,7 +1115,7 @@ function renderLibraryCards(query) {
         <h3>${p.title}</h3>
         <p class="summary">${p.summary}</p>
         <p class="body">${p.body}</p>
-        <div class="principle-q"><strong>자기탐구 질문:</strong> ${p.question}</div>
+        <div class="principle-q"><strong>스스로에게 던져볼 질문:</strong> ${p.question}</div>
       </article>`
     )
     .join('');
@@ -1125,11 +1125,11 @@ function renderLibrary() {
   return `
     <div class="section-head">
       <div>
-        <span class="eyebrow">📚 노션 「불안에서 자기 삶으로」 연구 기반</span>
-        <h2>불안에서 안정으로 가는 ${PRINCIPLES_LIBRARY.length}가지 핵심 원리</h2>
-        <p>불안을 없애려 싸우는 대신, 자기 감각과 선택권을 회복하는 전환의 원리들을 모았습니다.</p>
+        <span class="eyebrow">📚 불안을 다루는 9가지 관점</span>
+        <h2>불안에서 안정으로 가는 ${PRINCIPLES_LIBRARY.length}가지 마음 원리</h2>
+        <p>불안을 없애려 싸우는 대신, 내 감각과 선택권을 되찾는 이야기들을 담았습니다.</p>
       </div>
-      <input id="lib-search" class="input" style="max-width:300px;" type="search" placeholder="원리 검색 (브레이크, 이중성, 통제)" value="${escapeHtml(state.libraryQuery)}" />
+      <input id="lib-search" class="input" style="max-width:300px;" type="search" placeholder="키워드 검색 (브레이크, 검색, 현실)" value="${escapeHtml(state.libraryQuery)}" />
     </div>
 
     <div class="library-grid" id="library-grid">
@@ -1207,7 +1207,7 @@ function renderJournalInsights(items) {
       </div>
 
       <div>
-        <strong style="font-size:14px;">🫀 자주 포착된 몸의 신호 · 지운 감각</strong>
+        <strong style="font-size:14px;">🫀 자주 나타난 몸의 신호 · 눌러둔 마음</strong>
         <p style="font-size:12.5px;color:var(--ink-muted);margin:4px 0 8px;">
           반복해서 나타나는 신호는 내 신경계가 가장 먼저 보내는 알림입니다.
         </p>
@@ -1259,11 +1259,11 @@ function renderJournal() {
 
     <div class="stats-row">
       <div class="stat-card">
-        <div class="stat-label">장면으로 꺼낸 기록</div>
+        <div class="stat-label">정리한 장면</div>
         <div class="stat-value">${total}건</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">자주 만난 불안 결</div>
+        <div class="stat-label">자주 찾아온 불안</div>
         <div class="stat-value">${topTypeLabel}</div>
       </div>
       <div class="stat-card">
@@ -1281,7 +1281,7 @@ function renderJournal() {
           <div style="font-size:36px;margin-bottom:10px;">📝</div>
           <h3 class="serif" style="font-size:20px;margin-bottom:8px;">아직 저장된 마음 처방전이 없어요</h3>
           <p style="color:var(--ink-secondary);max-width:440px;margin:0 auto 20px;font-size:14.5px;">
-            불안 유형을 골라 5단계 워크숍을 마치면, 나만의 해열 처방전과 10분 실험 기록이 여기에 차곡차곡 쌓입니다.
+            가까운 불안 모습 하나를 골라 5단계 정리를 마치면, 나만의 마음 안정 카드와 10분 행동 기록이 여기에 차곡차곡 쌓입니다.
           </p>
           <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
             <button class="btn btn-primary btn-sm" data-go-quiz>내 불안 유형 찾기</button>
@@ -1321,17 +1321,17 @@ function renderJournal() {
                 <p style="margin:0 0 10px;font-family:var(--font-serif);color:var(--sage-dark);font-size:15px;">“${escapeHtml(it.calmingSentence)}”</p>
 
                 <div class="reflection-box">
-                  <label for="learned-${it.id}">🌱 해봤더니 뭘 알게 됐어요? (실패 판정 말고 관찰 데이터 남기기)</label>
+                  <label for="learned-${it.id}">🌱 해봤더니 어땠나요? (잘했다·못했다 평가 말고, 그냥 해본 느낌 한 줄)</label>
                   <div class="reflection-row">
-                    <input id="learned-${it.id}" class="input" style="padding:9px 12px;font-size:13.5px;background:#fff;" type="text" value="${escapeHtml(it.learned || '')}" placeholder="예: 1시간 폰을 떼어두니 생각보다 별일이 안 일어났다 / 안 맞았다면 왜 안 맞았는지" />
+                    <input id="learned-${it.id}" class="input" style="padding:9px 12px;font-size:13.5px;background:#fff;" type="text" value="${escapeHtml(it.learned || '')}" placeholder="예: 1시간 폰을 내려놓으니 생각보다 별일이 없었다 / 나랑 안 맞았다면 왜 그랬는지" />
                     <button class="btn btn-secondary btn-sm" data-save-learned="${it.id}">저장</button>
                   </div>
                 </div>
 
                 <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap;">
-                  <button class="btn btn-ghost btn-sm" data-open-entry="${it.id}">🔍 처방전 다시 열기</button>
-                  <button class="btn btn-ghost btn-sm" data-png-entry="${it.id}">🖼️ PNG 카드</button>
-                  <button class="btn btn-ghost btn-sm" data-copy-entry="${it.id}">📋 마크다운 복사</button>
+                  <button class="btn btn-ghost btn-sm" data-open-entry="${it.id}">🔍 안정 카드 다시 열기</button>
+                  <button class="btn btn-ghost btn-sm" data-png-entry="${it.id}">🖼️ 이미지 저장</button>
+                  <button class="btn btn-ghost btn-sm" data-copy-entry="${it.id}">📋 텍스트 복사</button>
                   <button class="btn btn-ghost btn-sm" data-delete-entry="${it.id}" style="color:#b85a5a;">삭제</button>
                 </div>
               </article>`;
@@ -1349,22 +1349,22 @@ function buildNotionMarkdown(entry) {
   const dateStr = new Date(entry.createdAt || Date.now()).toLocaleDateString('ko-KR');
   const cutNode = t.autoLoop[Math.max(0, Math.min(entry.cutIndex ?? 1, t.autoLoop.length - 2))];
   return [
-    `## 💊 불안 해열 처방전 — ${t.name} (${dateStr})`,
+    `## 💊 오늘의 마음 안정 카드 — ${t.name} (${dateStr})`,
     `- **불안 온도 변화:** ${entry.tempBefore}/10 → ${entry.tempAfter}/10`,
     `- **장면:** ${entry.scene || '(미작성)'}`,
-    `- **자동 재생된 내면의 말:** ${entry.innerVoice || t.tagline}`,
-    `- **내가 고른 루프 끊기 지점:** 「${cutNode}」 직후`,
+    `- **반복되던 내면의 말:** ${entry.innerVoice || t.tagline}`,
+    `- **내가 고른 멈춤 지점:** 「${cutNode}」 직후`,
     `- **몸의 신호:** ${entry.bodySignals?.join(', ') || '(미선택)'}`,
     `- **확인된 사실:** ${entry.facts || '(미작성)'}`,
-    `- **아직 모르는 예상:** ${entry.guesses || '(미작성)'}`,
-    entry.hasRealityIssue ? `- **분리해둔 현실 조건:** ${entry.realityNote || '현실 조정 필요'}` : null,
-    `- **지워버린 감각:** ${entry.erasedSenses?.join(', ') || '(빈칸)'}`,
+    `- **아직 모르는 추측:** ${entry.guesses || '(미작성)'}`,
+    entry.hasRealityIssue ? `- **따로 챙길 현실 문제:** ${entry.realityNote || '현실 조정 필요'}` : null,
+    `- **눌러둔 마음:** ${entry.erasedSenses?.join(', ') || '(비워둠)'}`,
     `- **지금 필요한 것:** ${entry.needed || '(미선택)'}`,
-    `- **지금 당장 안 해도 되는 것:** ${entry.letGo || t.letGoExamples[0]}`,
-    `- **24시간 안 10분 작은 선택:** ${entry.experiment || '(미작성)'}`,
-    `- **의존 포인트(도움/경계):** ${entry.supportLine || '(미작성)'}`,
-    `- **오늘의 해열 문장:** "${entry.calmingSentence || t.calmingSentences[0]}"`,
-    entry.learned ? `- **해봤더니 알게 된 점:** ${entry.learned}` : null,
+    `- **오늘 당장 안 해도 되는 것:** ${entry.letGo || t.letGoExamples[0]}`,
+    `- **24시간 안에 해볼 10분 작은 선택:** ${entry.experiment || '(미작성)'}`,
+    `- **혼자 버티지 않을 도움 · 선 긋기:** ${entry.supportLine || '(미작성)'}`,
+    `- **오늘 나를 지켜줄 한 문장:** "${entry.calmingSentence || t.calmingSentences[0]}"`,
+    entry.learned ? `- **해봤더니 느낀 점:** ${entry.learned}` : null,
   ]
     .filter(Boolean)
     .join('\n');
